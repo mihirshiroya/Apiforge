@@ -11,7 +11,7 @@ cleanup() {
 }
 trap cleanup EXIT
 for service in control-plane gateway usage-worker; do
-  java -jar backend/"$service"/target/"$service"-*.jar &
+  FORGE_RELAY=true FORGE_DEMO=true java -jar backend/"$service"/target/"$service"-*.jar &
   children+=("$!")
 done
 (cd web && exec node node_modules/vite/bin/vite.js --host 127.0.0.1) &
@@ -37,5 +37,6 @@ ready 8090 nginx
 ready 8123/ping Ok
 docker compose exec -T redis redis-cli ping | grep PONG
 docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+bash tests/routes.sh
 echo 'APIForge ready on port 5173'
 if [[ ${1:-} != --check ]]; then wait -n; fi

@@ -144,6 +144,23 @@ export function Registry({
                   /v{v.major} · {v.state}
                 </strong>
                 <p>{v.upstream}</p>
+                {v.state === "PUBLISHED" && (
+                  <button
+                    onClick={() =>
+                      void send(base + "/versions/" + v.id + "/deployment")
+                        .then((rows) =>
+                          show(
+                            rows.length
+                              ? "Gateway ID : revision " + rows.join(", ")
+                              : "Waiting for gateway",
+                          ),
+                        )
+                        .catch(() => show("Status unavailable"))
+                    }
+                  >
+                    Check deployment
+                  </button>
+                )}
                 {JSON.parse(v.operations).map((op: string) => (
                   <div key={op}>{op}</div>
                 ))}

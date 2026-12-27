@@ -22,10 +22,30 @@ public class Registry {
   private final JdbcClient db;
   private final JsonMapper json;
 
-  Registry(Identity identity, JdbcClient db, JsonMapper json) {
+  final org.springframework.data.redis.core.StringRedisTemplate redis;
+
+  @GetMapping("/versions/{id}/deployment")
+  public Set<String> deployment(@PathVariable UUID tenant, @PathVariable UUID id) {
+    publisher(tenant);
+    if (db.sql("select count(*) from forge.versions where id=?")
+            .param(id)
+            .query(Integer.class)
+            .single()
+        == 0) throw new ResponseStatusException(NOT_FOUND);
+    return redis
+        .opsForZSet()
+        .rangeByScore("loaded:" + id, System.currentTimeMillis() - 10000, Double.POSITIVE_INFINITY);
+  }
+
+  Registry(
+      org.springframework.data.redis.core.StringRedisTemplate redis,
+      Identity identity,
+      JdbcClient db,
+      JsonMapper json) {
     this.identity = identity;
     this.db = db;
     this.json = json;
+    this.redis = redis;
   }
 
   public enum Visibility {
@@ -134,6 +154,7 @@ public class Registry {
             && uri.getFragment() == null
             && uri.getQuery() == null
             && Set.of("http", "https").contains(uri.getScheme()));
+    check(dev.apiforge.common.Addresses.safe(uri));
     var operations = parse(body.specification());
     if (db.sql("select count(*) from forge.apis where id=?")
             .param(api)

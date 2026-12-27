@@ -38,3 +38,9 @@ The control plane checks issuer and audience and uses a verified email for invit
 ## Registry
 
 Select a workspace as its owner or a publisher. Register a unique slug and upload a self-contained OpenAPI 3 YAML or JSON document with at least one operation. Each positive major version starts as a draft. Publish, deprecate and retire are sequential transitions. The version change, audit entry and configuration outbox event share one transaction. Signed-in users can retrieve the management OpenAPI schema from the control plane at /v3/api-docs.
+
+## Local gateway
+
+The control plane writes an outbox record with each version transition. The local launcher enables the relay with FORGE_RELAY=true. It publishes Redis snapshots and Kafka configuration changes. Gateways keep their last routes during temporary Redis failures and also poll snapshots every three seconds. Check deployment in the workspace to see recently reported gateway IDs and revision numbers.
+
+Route hosts use the workspace UUID followed by .localhost. Call port 8081 with the path /{slug}/v{major}/{operation}. For offline routing checks, ./dev enables a local fixture for the reserved hostname in https://mock.apiforge.test which echoes the stripped path without opening a network connection. Use GET /pets/{id} to check path variables. Real upstream connections require a public IPv4 destination. Redirects are not followed.
