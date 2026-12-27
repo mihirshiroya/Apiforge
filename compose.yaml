@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: forge
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "forge"]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  kafka:
+    image: apache/kafka:4.0.0
+    ports: ["127.0.0.1:9092:9092"]
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_PASSWORD: local-only
+    ports: ["127.0.0.1:8123:8123"]
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    command: start-dev
+    ports: ["127.0.0.1:8180:8080"]
+  upstream:
+    image: nginx:alpine
+    ports: ["127.0.0.1:8090:80"]

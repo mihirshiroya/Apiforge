@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+docker compose up -d --wait
+(cd web && npm ci && npx prettier --check src vite.config.ts index.html tsconfig.json && npm test && npm run build)
+mvn -B -f backend/pom.xml verify spotless:check
+
+children=()
+cleanup() {
+  for pid in "${children[@]}"; do kill "$pid" 2>/dev/null || true; done
+}
+trap cleanup EXIT
+for service in control-plane gateway usage-worker; do
+  java -jar backend/"$service"/target/"$service"-*.jar &
+  children+=("$!")
+done
+(cd web && exec node node_modules/vite/bin/vite.js --host 127.0.0.1) &
+children+=("$!")
+
+ready() {
+  curl -fs --max-time 4 "http://127.0.0.1:$1" | grep -q "$2"
+}
+for endpoint in control gateway worker; do
+  for attempt in {1..90}; do
+    if ready "5173/health/$endpoint" '"status":"UP"'; then break; fi
+    sleep 2
+  done
+  ready "5173/health/$endpoint" '"status":"UP"' || { echo "$endpoint failed"; exit 1; }
+done
+ready 5173 APIForge
+ready 8180/realms/master master
+ready 8090 nginx
+ready 8123/ping Ok
+docker compose exec -T redis redis-cli ping | grep PONG
+docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+echo 'APIForge ready on port 5173'
+if [[ ${1:-} != --check ]]; then wait -n; fi
