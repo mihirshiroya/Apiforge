@@ -99,6 +99,54 @@ class IsolationTest {
         String audit = call(200, "alice", "GET", a + "/audit", "");
         assertTrue(audit.contains("PUBLISHER"));
         assertFalse(audit.contains(token.substring(1, 37)));
+        String api =
+            call(
+                    200,
+                    "sam",
+                    "POST",
+                    a + "/apis",
+                    """
+ {"name":"Pets","slug":"pets","description":"Demo","visibility":"PUBLIC"}
+ """)
+                .replace("\"", "");
+        String versions = "/apis/" + api + "/versions";
+        String spec =
+            """
+ openapi: 3.0.3
+ info: {title: Pets, version: "1"}
+ paths:
+   /pets:
+     get:
+       responses:
+         '200': {description: OK}
+ """;
+        String data =
+            new tools.jackson.databind.json.JsonMapper()
+                .writeValueAsString(
+                    java.util.Map.of(
+                        "major", 1, "upstream", "https://example.org", "specification", spec));
+        call(
+            400,
+            "sam",
+            "POST",
+            a + versions,
+            "{\"major\":1,\"upstream\":\"https://example.org\",\"specification\":\"bad\"}");
+        call(404, "bob", "POST", b + versions, data);
+        String v = call(200, "sam", "POST", a + versions, data).replace("\"", "");
+        String path = "/versions/" + v;
+        call(409, "sam", "POST", a + versions, data);
+        call(404, "bob", "POST", b + path + "/publish", "");
+        call(404, "bob", "GET", a + "/apis", "");
+        call(409, "sam", "POST", a + path + "/state", "\"RETIRED\"");
+        call(200, "sam", "POST", a + path + "/publish", "");
+        String published = call(200, "sam", "GET", a + versions, "");
+        assertTrue(published.contains("PUBLISHED") && published.contains("GET /pets"));
+        call(409, "sam", "POST", a + path + "/publish", "");
+        call(200, "sam", "POST", a + path + "/state", "\"DEPRECATED\"");
+        call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
+        assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
+        base = base.replace("/api/v1/tenants", "");
+        assertTrue(call(200, "alice", "GET", "/v3/api-docs", "").contains("/publish"));
       }
     }
   }

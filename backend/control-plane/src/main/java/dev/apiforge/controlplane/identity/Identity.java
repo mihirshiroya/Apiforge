@@ -1,4 +1,4 @@
-package dev.apiforge.controlplane;
+package dev.apiforge.controlplane.identity;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/tenants")
 @Transactional
 @PreAuthorize("isAuthenticated()")
-class Identity {
+public class Identity {
   private final JdbcClient db;
   private final JavaMailSenderAdapter invitations;
 
@@ -47,7 +47,7 @@ class Identity {
     void send(String email, UUID tenant, UUID id);
   }
 
-  enum Role {
+  public enum Role {
     OWNER,
     PUBLISHER,
     ANALYST,
@@ -83,7 +83,7 @@ class Identity {
         .singleRow();
   }
 
-  Role require(UUID id, Role... allowed) {
+  public Role require(UUID id, Role... allowed) {
     context(id);
     Role role =
         db.sql("select role from forge.memberships where subject=?")
@@ -96,7 +96,7 @@ class Identity {
     return role;
   }
 
-  void audit(String action, String target, String before, String after) {
+  public void audit(String action, String target, String before, String after) {
     db.sql(
             "insert into forge.audit_log(tenant_id,actor,action,target,previous,replacement) values(forge.tenant(),?,?,?,?,?)")
         .params(actor(), action, target, before, after)

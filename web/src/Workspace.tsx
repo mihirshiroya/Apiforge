@@ -1,3 +1,4 @@
+import { Registry } from "./Registry";
 import { useState, useEffect } from "react";
 import Keycloak from "keycloak-js";
 
@@ -144,6 +145,10 @@ export function Workspace() {
             </select>
           ) : (
             <p>No workspaces yet.</p>
+          )}
+          {(owner ||
+            teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER") && (
+            <Registry tenant={id} key={id} send={request} />
           )}
           {owner && (
             <>

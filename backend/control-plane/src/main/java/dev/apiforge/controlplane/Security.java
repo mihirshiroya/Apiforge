@@ -21,7 +21,7 @@ class Security {
                     .permitAll()
                     .requestMatchers("/actuator/health")
                     .permitAll()
-                    .requestMatchers("/api/v1/**")
+                    .requestMatchers("/v3/api-docs", "/api/v1/**")
                     .authenticated()
                     .anyRequest()
                     .denyAll())

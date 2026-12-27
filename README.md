@@ -34,3 +34,7 @@ For individual checks use `mvn -f backend/pom.xml verify spotless:check` or run 
 Open /workspace on the loopback portal using 127.0.0.1 (the registered OIDC redirect host). Choose Sign in, then Register. Mailpit on port 8025 captures verification, password reset and invitation messages locally. Use separate browser profiles for separate accounts. Owners can invite a verified address and change other members' roles. Invitation links expire after 48 hours. Reissuing an invitation invalidates the old link.
 
 The control plane checks issuer and audience and uses a verified email for invitation acceptance. Workspace authorization comes from PostgreSQL membership. The application connects as forge_app with row security, while Flyway uses a separate schema owner. The identity migration creates a development role and password on a dedicated local PostgreSQL cluster. Do not use these credentials or the development realm outside local testing.
+
+## Registry
+
+Select a workspace as its owner or a publisher. Register a unique slug and upload a self-contained OpenAPI 3 YAML or JSON document with at least one operation. Each positive major version starts as a draft. Publish, deprecate and retire are sequential transitions. The version change, audit entry and configuration outbox event share one transaction. Signed-in users can retrieve the management OpenAPI schema from the control plane at /v3/api-docs.

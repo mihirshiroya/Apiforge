@@ -1,0 +1,184 @@
+import { useEffect, useState } from "react";
+import type { request } from "./Workspace";
+type Api = { name: string; id: string };
+type Version = {
+  id: string;
+  state: string;
+  upstream: string;
+  major: number;
+  operations: string;
+};
+const transitions: Record<string, string> = {
+  DRAFT: "PUBLISHED",
+  PUBLISHED: "DEPRECATED",
+  DEPRECATED: "RETIRED",
+};
+export function Registry({
+  tenant,
+  send,
+}: {
+  tenant: string;
+  send: typeof request;
+}) {
+  const [apis, setApis] = useState<Api[]>([]);
+  const [api, select] = useState("");
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [message, show] = useState("");
+  const base = "/" + tenant;
+  const list = base + "/apis";
+  const path = list + "/" + api + "/versions";
+  async function run(action: () => Promise<void>) {
+    show("Working…");
+    try {
+      await action();
+      show("");
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Request failed");
+    }
+  }
+  useEffect(() => {
+    void run(async () => {
+      const result = await send(list);
+      setApis(result);
+      select(result[0]?.id ?? "");
+    });
+  }, [list, send]);
+  useEffect(() => {
+    let active = true;
+    setVersions([]);
+    if (api)
+      void run(async () => {
+        const result = await send(path);
+        if (active) setVersions(result);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, path, send]);
+  return (
+    <>
+      <h2>API registry</h2>
+      <p role="status">{message}</p>
+      <details open={!apis.length}>
+        <summary>Register an API</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.currentTarget));
+            void run(async () => {
+              const created = await send(list, data);
+              setApis(await send(list));
+              select(created);
+            });
+          }}
+        >
+          <input name="name" placeholder="API name" required />
+          <input
+            name="slug"
+            placeholder="URL slug"
+            pattern="[a-z][a-z0-9\-]{0,62}"
+            required
+          />
+          <input name="description" placeholder="Description" />
+          <select name="visibility">
+            <option>PRIVATE</option>
+            <option>PUBLIC</option>
+            <option>INVITE</option>
+          </select>
+          <button>Register</button>
+        </form>
+      </details>
+      {api && (
+        <>
+          <select
+            aria-label="Manage API"
+            value={api}
+            onChange={(e) => select(e.target.value)}
+          >
+            {apis.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <form
+            key={api}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              void run(async () => {
+                const file = data.get("file") as File;
+                if (file.size > 1000000)
+                  throw Error("Maximum file size is 1 MB");
+                await send(path, {
+                  major: Number(data.get("major")),
+                  upstream: data.get("upstream"),
+                  specification: await file.text(),
+                });
+                setVersions(await send(path));
+              });
+            }}
+          >
+            <input
+              type="number"
+              aria-label="Major version"
+              min={1}
+              defaultValue={1}
+              name="major"
+              required
+            />
+            <input
+              type="url"
+              name="upstream"
+              placeholder="Upstream URL"
+              required
+            />
+            <input type="file" name="file" accept=".json,.yaml,.yml" required />
+            <button>Import OpenAPI 3</button>
+          </form>
+          {!versions.length && <p>No versions yet.</p>}
+          {versions.map((v) => (
+            <article key={v.id}>
+              <div>
+                <strong>
+                  /v{v.major} · {v.state}
+                </strong>
+                <p>{v.upstream}</p>
+                {JSON.parse(v.operations).map((op: string) => (
+                  <div key={op}>{op}</div>
+                ))}
+              </div>
+              {transitions[v.state] && (
+                <button
+                  onClick={() => {
+                    const state = transitions[v.state];
+                    if (
+                      confirm("Move version " + v.major + " to " + state + "?")
+                    )
+                      void run(async () => {
+                        await send(
+                          base + "/versions/" + v.id + "/state",
+                          state,
+                        );
+                        setVersions(await send(path));
+                      });
+                  }}
+                >
+                  {
+                    (
+                      {
+                        DRAFT: "Publish",
+                        PUBLISHED: "Deprecate",
+                        DEPRECATED: "Retire",
+                      } as Record<string, string>
+                    )[v.state]
+                  }
+                </button>
+              )}
+            </article>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
