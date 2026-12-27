@@ -19,7 +19,7 @@ class Security {
             a ->
                 a.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR)
                     .permitAll()
-                    .requestMatchers("/actuator/health")
+                    .requestMatchers("/actuator/health", "/api/catalog/*")
                     .permitAll()
                     .requestMatchers("/v3/api-docs", "/api/v1/**")
                     .authenticated()

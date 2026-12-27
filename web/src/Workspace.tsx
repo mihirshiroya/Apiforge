@@ -1,3 +1,4 @@
+import { Access } from "./Access";
 import { Registry } from "./Registry";
 import { useState, useEffect } from "react";
 import Keycloak from "keycloak-js";
@@ -149,6 +150,17 @@ export function Workspace() {
           {(owner ||
             teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER") && (
             <Registry tenant={id} key={id} send={request} />
+          )}
+          {id && (
+            <Access
+              tenant={id}
+              key={id}
+              send={request}
+              manager={
+                owner ||
+                teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER"
+              }
+            />
           )}
           {owner && (
             <>

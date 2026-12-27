@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
 it.each([
-  ["/", "No published APIs"],
+  ["/", "Choose a workspace"],
   ["/status", "Usage worker"],
   ["/missing", "Page not found"],
 ])("renders %s", (path, title) =>

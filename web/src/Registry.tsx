@@ -145,6 +145,28 @@ export function Registry({
                 </strong>
                 <p>{v.upstream}</p>
                 {v.state === "PUBLISHED" && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      void run(async () => {
+                        await send(base + "/plans", {
+                          version: v.id,
+                          name: data.get("name"),
+                          approval: data.has("approval"),
+                        });
+                        alert("Free plan created. Refresh the catalog.");
+                      });
+                    }}
+                  >
+                    <input name="name" defaultValue="Free" required />
+                    <label>
+                      <input type="checkbox" name="approval" /> Require approval
+                    </label>
+                    <button>Add free plan</button>
+                  </form>
+                )}
+                {v.state === "PUBLISHED" && (
                   <button
                     onClick={() =>
                       void send(base + "/versions/" + v.id + "/deployment")

@@ -64,7 +64,7 @@ public class Identity {
     return (Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
   }
 
-  static String actor() {
+  public static String actor() {
     return user().getSubject();
   }
 

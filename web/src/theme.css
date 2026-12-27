@@ -84,3 +84,19 @@ button {
   cursor: pointer;
   font-weight: bold;
 }
+dialog {
+  position: fixed;
+  top: 20vh;
+  z-index: 3;
+  max-width: min(85vw, 36rem);
+  border-radius: 1rem;
+  padding: 2rem;
+  background: #172434;
+  color: white;
+  border: 1px solid #64e6bc;
+  box-shadow: 0 0 0 100vmax #000a;
+}
+code,
+article {
+  overflow-wrap: anywhere;
+}

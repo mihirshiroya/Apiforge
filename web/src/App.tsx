@@ -1,3 +1,4 @@
+import { Catalog } from "./Catalog";
 import { Workspace } from "./Workspace";
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { NavLink, Routes, Route } from "react-router-dom";
@@ -52,21 +53,7 @@ export function App() {
         <Boundary>
           <Routes>
             <Route path="/workspace" element={<Workspace />} />
-            <Route
-              path="/"
-              element={
-                <>
-                  <h1>API catalog</h1>
-                  <section>
-                    <span>⌘</span>
-                    <h2>No published APIs yet</h2>
-                    <p>
-                      Published APIs and their documentation will appear here.
-                    </p>
-                  </section>
-                </>
-              }
-            />
+            <Route path="/" element={<Catalog />} />
             <Route
               path="/status"
               element={

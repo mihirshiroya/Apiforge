@@ -52,15 +52,21 @@ class IsolationTest {
 
   @Test
   void isolation() throws Exception {
-    try (var pg =
-        new PostgreSQLContainer("postgres:17-alpine")
-            .withUsername("forge")
-            .withPassword("local-only")) {
+    try (var redis =
+            new org.testcontainers.containers.GenericContainer<>("redis:7-alpine")
+                .withExposedPorts(6379);
+        var pg =
+            new PostgreSQLContainer("postgres:17-alpine")
+                .withUsername("forge")
+                .withPassword("local-only")) {
       pg.start();
+      redis.start();
       try (var app =
           new SpringApplicationBuilder(Application.class, Fixtures.class)
               .run(
                   "--server.port=0",
+                  "--spring.data.redis.port=" + redis.getMappedPort(6379),
+                  "--forge.pepper=" + dev.apiforge.common.Grant.secret(),
                   "--spring.datasource.url=" + pg.getJdbcUrl(),
                   "--spring.flyway.url=" + pg.getJdbcUrl())) {
         base =
@@ -141,11 +147,47 @@ class IsolationTest {
         call(200, "sam", "POST", a + path + "/publish", "");
         String published = call(200, "sam", "GET", a + versions, "");
         assertTrue(published.contains("PUBLISHED") && published.contains("GET /pets"));
+        String plan =
+            call(
+                    200,
+                    "sam",
+                    "POST",
+                    a + "/plans",
+                    "{\"name\":\"Free\",\"version\":\"" + v + "\",\"approval\":true}")
+                .replace("\"", "");
+        assertTrue(call(200, "alice", "GET", a + "/catalog", "").contains("Pets"));
+        String appId =
+            call(200, "alice", "POST", a + "/applications", "{\"name\":\"Test\"}")
+                .replace("\"", "");
+        String sub =
+            call(
+                    200,
+                    "alice",
+                    "POST",
+                    a + "/subscriptions",
+                    "{\"application\":\"" + appId + "\",\"plan\":\"" + plan + "\"}")
+                .replace("\"", "");
+        String issue = a + "/subscriptions/" + sub + "/keys";
+        String options = "{\"environment\":\"live\",\"methods\":\"GET\",\"days\":30}";
+        call(404, "alice", "POST", issue, options);
+        call(200, "sam", "PUT", a + "/subscriptions/" + sub, "{\"status\":\"ACTIVE\"}");
+        call(404, "sam", "POST", issue, options);
+        String issued = call(200, "alice", "POST", issue, options);
+        String key = issued.split("_")[2];
+        assertFalse(call(200, "alice", "GET", a + "/keys", "").contains("apf_live"));
+        call(404, "bob", "DELETE", a + "/keys/" + key, "");
+        call(404, "sam", "DELETE", a + "/keys/" + key, "");
+        assertTrue(
+            call(200, "alice", "POST", a + "/keys/" + key + "/rotate", "").contains("apf_live"));
+        call(200, "alice", "DELETE", a + "/keys/" + key, "");
+        call(200, "sam", "PUT", a + "/subscriptions/" + sub, "{\"status\":\"SUSPENDED\"}");
+        assertEquals("[]", call(200, "alice", "GET", a + "/keys", ""));
         call(409, "sam", "POST", a + path + "/publish", "");
         call(200, "sam", "POST", a + path + "/state", "\"DEPRECATED\"");
         call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
         assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
         base = base.replace("/api/v1/tenants", "");
+        assertTrue(call(200, "", "GET", "/api/catalog" + a, "").equals("[]"));
         assertTrue(call(200, "alice", "GET", "/v3/api-docs", "").contains("/publish"));
       }
     }

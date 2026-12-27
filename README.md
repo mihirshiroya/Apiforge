@@ -44,3 +44,9 @@ Select a workspace as its owner or a publisher. Register a unique slug and uploa
 The control plane writes an outbox record with each version transition. The local launcher enables the relay with FORGE_RELAY=true. It publishes Redis snapshots and Kafka configuration changes. Gateways keep their last routes during temporary Redis failures and also poll snapshots every three seconds. Check deployment in the workspace to see recently reported gateway IDs and revision numbers.
 
 Route hosts use the workspace UUID followed by .localhost. Call port 8081 with the path /{slug}/v{major}/{operation}. For offline routing checks, ./dev enables a local fixture for the reserved hostname in https://mock.apiforge.test which echoes the stripped path without opening a network connection. Use GET /pets/{id} to check path variables. Real upstream connections require a public IPv4 destination. Redirects are not followed.
+
+## Subscriptions
+
+Create a plan on a published API. Public APIs with plans appear on the workspace's public catalog link. Members create their own developer apps, choose plans and request subscriptions. Plans can require publisher approval. Suspension and cancellation revoke the subscription's keys.
+
+Supply a secret FORGE_PEPPER of at least 32 characters to the control plane and gateway. For local development ./dev generates an ignored .local-pepper file on first use. Keep it private. Copy the one-time key and use the X-API-Key header. Test keys only work with the local mock hostname. Scopes are comma-separated HTTP methods. Rotation issues a 30-day key and shortens the old key's lifetime to at most five minutes. Redis holds the active authorization records. Losing this data requires reissuing affected keys.
