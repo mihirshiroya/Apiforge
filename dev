@@ -42,6 +42,6 @@ ready 8090 nginx
 ready 8123/ping Ok
 docker compose exec -T redis redis-cli ping | grep PONG
 docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
-bash tests/routes.sh
+CHECK_EVENTS=1 bash tests/routes.sh
 echo 'APIForge ready on port 5173'
 if [[ ${1:-} != --check ]]; then wait -n; fi

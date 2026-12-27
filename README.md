@@ -62,3 +62,9 @@ For the two-instance check, run ./dev, then in a separate terminal export FORGE_
 A version can set a timeout, concurrency cap, body size limit, one allowed browser origin and exact allowed or blocked client IPs. The gateway uses the socket peer address. The shared tenant ceiling is 5,000 requests per second. Per-version circuits open at 50% failures after at least four calls and allow a recovery probe after 15 seconds.
 
 Provide FORGE_SIGNING_KEY to each gateway and its upstream verifier. The dev launcher otherwise generates a per-run secret. The X-Forge-Signature header is a hexadecimal HMAC-SHA256 over newline-separated version UUID, method, rewritten raw path with query, X-Forge-Time, X-Request-ID and hexadecimal SHA-256 of the body. Upstreams must verify the signature, freshness and replay protection before serving requests. Direct deployments without a signing secret refuse real upstream calls.
+
+## Request pipeline
+
+The gateway writes route templates, IDs, method, outcome, timing and declared content lengths to a bounded queue. It never queues request bodies, raw URLs, credentials or headers. A separate producer sends to api.request.v1. Long outages, a full buffer or an abrupt shutdown may lose unacknowledged events. The worker batches inserts, retries storage failures and routes malformed records to api.request.v1.dlq. ClickHouse retains 90 days. Use FINAL when reading request_events for duplicate suppression.
+
+Owners, publishers and analysts can search the most recent 100 matching requests from a workspace. The development stack uses loopback ClickHouse HTTP. Supply a private URL and credentials in other deployments.

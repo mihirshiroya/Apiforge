@@ -29,6 +29,14 @@ for attempt in {1..50}; do
     test "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = 404
     redis DEL "$cache" >/dev/null
     test "$(call -o /dev/null -w '%{http_code}' "$url")" = 401
+    if [[ ${CHECK_EVENTS:-} == 1 ]]; then
+      for attempt in {1..30}; do
+        counts=$(curl -fsS -H 'X-ClickHouse-User: default' -H 'X-ClickHouse-Key: local-only' http://127.0.0.1:8123/ --data-binary "SELECT countIf(status=200 AND billable),countIf(status=401 AND NOT billable) FROM request_events FINAL WHERE tenant_id='$tenant' AND path_template='/demo/v1/pets/{id}'")
+        if [[ "$counts" == $'1\t1' ]]; then break; fi
+        sleep 1
+      done
+      test "$counts" = $'1\t1'
+    fi
     if [[ ${BURST_TEST:-} == 1 ]]; then
       sleep 3
       export TEST_KEY="apf_test_${id}_$secret" TENANT=$tenant

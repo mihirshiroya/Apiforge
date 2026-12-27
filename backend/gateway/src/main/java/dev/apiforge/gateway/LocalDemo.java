@@ -26,6 +26,7 @@ class LocalDemo implements GlobalFilter, Ordered {
     if (!"mock.apiforge.test".equals(route.getUri().getHost())) {
       return chain.filter(exchange);
     }
+    exchange.getAttributes().put("forwarded", true);
     var response = exchange.getResponse();
     response.getHeaders().set("X-API-Version", "v" + route.getMetadata().get("major"));
     response.getHeaders().setContentType(MediaType.TEXT_PLAIN);

@@ -100,3 +100,12 @@ code,
 article {
   overflow-wrap: anywhere;
 }
+details {
+  padding: 1em 0;
+}
+summary {
+  cursor: pointer;
+}
+pre {
+  overflow: auto;
+}

@@ -1,3 +1,4 @@
+import { Logs } from "./Logs";
 import { Access } from "./Access";
 import { Registry } from "./Registry";
 import { useState, useEffect } from "react";
@@ -162,6 +163,10 @@ export function Workspace() {
               }
             />
           )}
+          {id &&
+            teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
+              <Logs tenant={id} key={id} send={request} />
+            )}
           {owner && (
             <>
               <h2>Members</h2>
