@@ -33,6 +33,13 @@ class Ingestion {
  ORDER BY (tenant_id,ts,event_id) TTL at + INTERVAL 90 DAY
  """,
         Map.of());
+    try (var input = getClass().getResourceAsStream("/analytics.sql")) {
+      String ddl = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      for (String unit : List.of("Minute", "Hour"))
+        store.execute(ddl.replace("UNIT", unit), Map.of());
+    } catch (java.io.IOException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   @KafkaListener(topics = RequestEvent.TOPIC, groupId = "forge-ingest-v1", batch = "true")

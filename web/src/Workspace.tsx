@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+const Analytics = lazy(() => import("./Analytics"));
 import { Logs } from "./Logs";
 import { Access } from "./Access";
 import { Registry } from "./Registry";
@@ -36,6 +38,7 @@ export async function request(
           : "Request failed (" + response.status + ")",
     );
   const text = await response.text();
+  if (response.headers.get("content-type")?.includes("text/csv")) return text;
   return text ? JSON.parse(text) : undefined;
 }
 export function Workspace() {
@@ -167,6 +170,11 @@ export function Workspace() {
             teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
               <Logs tenant={id} key={id} send={request} />
             )}
+          {id && (
+            <Suspense fallback={<p>Loading charts…</p>}>
+              <Analytics key={id} tenant={id} send={request} />
+            </Suspense>
+          )}
           {owner && (
             <>
               <h2>Members</h2>

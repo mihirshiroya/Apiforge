@@ -68,3 +68,9 @@ Provide FORGE_SIGNING_KEY to each gateway and its upstream verifier. The dev lau
 The gateway writes route templates, IDs, method, outcome, timing and declared content lengths to a bounded queue. It never queues request bodies, raw URLs, credentials or headers. A separate producer sends to api.request.v1. Long outages, a full buffer or an abrupt shutdown may lose unacknowledged events. The worker batches inserts, retries storage failures and routes malformed records to api.request.v1.dlq. ClickHouse retains 90 days. Use FINAL when reading request_events for duplicate suppression.
 
 Owners, publishers and analysts can search the most recent 100 matching requests from a workspace. The development stack uses loopback ClickHouse HTTP. Supply a private URL and credentials in other deployments.
+
+## Analytics
+
+The worker populates minute and hour materialized views. The dashboard refreshes every 15 seconds and shows UTC traffic, server errors and p95 latency. Developers see only subscriptions owned by their account. CSV exports follow the same access rules. Counts use distinct event IDs. Approximate latency percentiles can include replayed samples.
+
+Run `bash tests/analytics.sh` after the stack has initialized. The benchmark creates a disposable ClickHouse container and checks the 30-day report against 100,000 generated records.
