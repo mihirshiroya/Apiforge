@@ -20,12 +20,15 @@ children+=("$!")
 ready() {
   curl -fs --max-time 4 "http://127.0.0.1:$1" | grep -q "$2"
 }
+port=8080
 for endpoint in control gateway worker; do
   for attempt in {1..90}; do
-    if ready "5173/health/$endpoint" '"status":"UP"'; then break; fi
+    for pid in "${children[@]}"; do kill -0 "$pid" || exit 1; done
+    if ready "$port/actuator/health" '"status":"UP"'; then break; fi
     sleep 2
   done
   ready "5173/health/$endpoint" '"status":"UP"' || { echo "$endpoint failed"; exit 1; }
+  port=$((port+1))
 done
 ready 5173 APIForge
 ready 8180/realms/master master
