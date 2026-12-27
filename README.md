@@ -28,3 +28,9 @@ Ctrl+C stops the host processes. Run `docker compose down` to remove the local c
 `./dev --check` runs the same workflow as CI, including the production frontend build, route tests, formatting checks, Maven verification, a Flyway migration test using a temporary PostgreSQL container, and smoke checks against all services. It exits after verification, leaving Compose dependencies available.
 
 For individual checks use `mvn -f backend/pom.xml verify spotless:check` or run `npm ci && npm test && npm run build` inside web. Format with `mvn -f backend/pom.xml spotless:apply` and `npx prettier --write src index.html tsconfig.json vite.config.ts` from their respective directories.
+
+## Identity and workspaces
+
+Open /workspace on the loopback portal using 127.0.0.1 (the registered OIDC redirect host). Choose Sign in, then Register. Mailpit on port 8025 captures verification, password reset and invitation messages locally. Use separate browser profiles for separate accounts. Owners can invite a verified address and change other members' roles. Invitation links expire after 48 hours. Reissuing an invitation invalidates the old link.
+
+The control plane checks issuer and audience and uses a verified email for invitation acceptance. Workspace authorization comes from PostgreSQL membership. The application connects as forge_app with row security, while Flyway uses a separate schema owner. The identity migration creates a development role and password on a dedicated local PostgreSQL cluster. Do not use these credentials or the development realm outside local testing.

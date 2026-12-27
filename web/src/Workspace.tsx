@@ -1,0 +1,208 @@
+import { useState, useEffect } from "react";
+import Keycloak from "keycloak-js";
+
+const roles = ["DEVELOPER", "PUBLISHER", "ANALYST", "OWNER"];
+type Team = { tenant_id: string; name: string; role: string };
+type Member = { email: string; subject: string; role: string };
+const auth = new Keycloak({
+  url: "http://127.0.0.1:8180",
+  realm: "forge",
+  clientId: "portal",
+});
+let initialized: Promise<boolean> | undefined;
+export async function request(
+  path: string,
+  body?: unknown,
+  method = body === undefined ? "GET" : "POST",
+) {
+  await auth.updateToken(30);
+  const response = await fetch("/api/v1/tenants" + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + auth.token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 403
+        ? "Permission denied"
+        : response.status === 404
+          ? "Resource missing or invitation expired"
+          : "Request failed (" + response.status + ")",
+    );
+  const text = await response.text();
+  return text ? JSON.parse(text) : undefined;
+}
+export function Workspace() {
+  const [signed, setSigned] = useState<boolean>();
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [id, select] = useState("");
+  const [members, setMembers] = useState<Member[]>([]);
+  const [message, show] = useState("");
+  const [invitation] = useState(() =>
+    typeof window !== "undefined"
+      ? location.hash.match(/^#invite=([a-f0-9-]{36})\/([a-f0-9-]{36})$/)
+      : null,
+  );
+  const owner = teams.find((t) => t.tenant_id === id)?.role === "OWNER";
+  async function run(action: () => Promise<void>) {
+    show("Working…");
+    try {
+      await action();
+      show("");
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Sign in again");
+    }
+  }
+  async function refresh(preferred?: string) {
+    const list: Team[] = await request("");
+    setTeams(list);
+    select(preferred ?? list[0]?.tenant_id ?? "");
+  }
+  useEffect(() => {
+    void run(async () => {
+      initialized ??= auth.init({
+        pkceMethod: "S256",
+        checkLoginIframe: false,
+        responseMode: "query",
+      });
+      const ok = await initialized;
+      setSigned(ok);
+      if (ok) await refresh();
+    });
+  }, []);
+  useEffect(() => {
+    let current = true;
+    setMembers([]);
+    if (owner)
+      request("/" + id + "/members")
+        .then((m) => {
+          if (current) setMembers(m);
+        })
+        .catch(() => show("Cannot load members"));
+    return () => {
+      current = false;
+    };
+  }, [id, owner]);
+  return (
+    <>
+      <h1>Workspace</h1>
+      <p role="status">{message}</p>
+      {signed === false && (
+        <>
+          <p>Sign in or register with a verified email.</p>
+          <button onClick={() => auth.login({ redirectUri: location.href })}>
+            Sign in
+          </button>
+        </>
+      )}
+      {signed && (
+        <>
+          <button onClick={() => auth.logout({ redirectUri: location.origin })}>
+            Sign out
+          </button>
+          {invitation && (
+            <button
+              onClick={() =>
+                run(async () => {
+                  await request("/" + invitation[1] + "/accept", invitation[2]);
+                  location.replace("/workspace");
+                })
+              }
+            >
+              Accept invitation
+            </button>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = new FormData(e.currentTarget).get("name");
+              void run(async () => refresh(await request("", { name })));
+            }}
+          >
+            <input
+              name="name"
+              placeholder="Workspace name"
+              required
+              maxLength={100}
+            />
+            <button>Create workspace</button>
+          </form>
+          {teams.length ? (
+            <select
+              aria-label="Current workspace"
+              value={id}
+              onChange={(e) => select(e.target.value)}
+            >
+              {teams.map((t) => (
+                <option key={t.tenant_id} value={t.tenant_id}>
+                  {t.name} · {t.role}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p>No workspaces yet.</p>
+          )}
+          {owner && (
+            <>
+              <h2>Members</h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = Object.fromEntries(
+                    new FormData(e.currentTarget),
+                  );
+                  void run(async () => {
+                    await request("/" + id + "/invitations", data);
+                    alert("Invitation sent");
+                  });
+                }}
+              >
+                <input
+                  type="email"
+                  required
+                  name="email"
+                  placeholder="Member email"
+                />
+                <select name="role">
+                  {roles.map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
+                <button>Invite</button>
+              </form>
+              {members.map((m) => (
+                <article key={m.subject}>
+                  {m.email}
+                  <select
+                    aria-label={"Role for " + m.email}
+                    disabled={auth.subject === m.subject}
+                    value={m.role}
+                    onChange={(e) => {
+                      const role = e.target.value;
+                      if (confirm("Change role to " + role + "?"))
+                        void run(async () => {
+                          await request(
+                            "/" + id + "/members/" + m.subject,
+                            { role },
+                            "PUT",
+                          );
+                          setMembers(await request("/" + id + "/members"));
+                        });
+                    }}
+                  >
+                    {roles.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </article>
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}

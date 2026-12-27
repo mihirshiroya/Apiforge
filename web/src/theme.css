@@ -56,3 +56,31 @@ section {
 section span {
   font-size: 44px;
 }
+form,
+header,
+article {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+form {
+  margin: 20px 0;
+}
+input,
+select,
+button {
+  padding: 0.8em 1em;
+  background: #172434;
+  color: inherit;
+  border: 1px solid #394c61;
+  border-radius: 8px;
+  font: inherit;
+  max-width: 100%;
+}
+button {
+  background: #64e6bc;
+  color: #0c121b;
+  cursor: pointer;
+  font-weight: bold;
+}

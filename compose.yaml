@@ -23,8 +23,12 @@ services:
     ports: ["127.0.0.1:8123:8123"]
   keycloak:
     image: quay.io/keycloak/keycloak:26.3.3
-    command: start-dev
+    command: start-dev --import-realm
+    volumes: ["./deploy/realm.json:/opt/keycloak/data/import/forge-realm.json:ro"]
     ports: ["127.0.0.1:8180:8080"]
   upstream:
     image: nginx:alpine
     ports: ["127.0.0.1:8090:80"]
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1025:1025","127.0.0.1:8025:8025"]

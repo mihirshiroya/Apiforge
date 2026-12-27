@@ -1,3 +1,4 @@
+import { Workspace } from "./Workspace";
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { NavLink, Routes, Route } from "react-router-dom";
 
@@ -43,12 +44,14 @@ export function App() {
           <span>⬡</span> APIForge
         </b>
         <NavLink to="/">Catalog</NavLink>
+        <NavLink to="/workspace">Workspace</NavLink>
         <NavLink to="/status">Service status</NavLink>
       </header>
       <main>
         <small>DEVELOPER PORTAL</small>
         <Boundary>
           <Routes>
+            <Route path="/workspace" element={<Workspace />} />
             <Route
               path="/"
               element={

@@ -31,7 +31,8 @@ for endpoint in control gateway worker; do
   port=$((port+1))
 done
 ready 5173 APIForge
-ready 8180/realms/master master
+ready 8180/realms/forge forge
+ready 8025/api/v1/messages total
 ready 8090 nginx
 ready 8123/ping Ok
 docker compose exec -T redis redis-cli ping | grep PONG

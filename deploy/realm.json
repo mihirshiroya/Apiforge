@@ -1,0 +1,12 @@
+{
+  "realm":"forge","enabled":true,"registrationAllowed":true,"loginWithEmailAllowed":true,
+  "registrationEmailAsUsername":true,"verifyEmail":true,"resetPasswordAllowed":true,
+  "smtpServer":{"host":"mail","port":"1025","from":"account@forge.test"},
+  "clients":[{
+    "clientId":"portal","publicClient":true,"standardFlowEnabled":true,
+    "directAccessGrantsEnabled":false,"redirectUris":["http://127.0.0.1:5173/*"],
+    "webOrigins":["http://127.0.0.1:5173"],
+    "attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"http://127.0.0.1:5173/*"},
+    "protocolMappers":[{"name":"control","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"control","access.token.claim":"true"}}]
+  }]
+}
