@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { request } from "./Workspace";
 type Api = { name: string; id: string };
 type Version = {
+  policy?: string;
   id: string;
   state: string;
   upstream: string;
@@ -144,6 +145,21 @@ export function Registry({
                   /v{v.major} · {v.state}
                 </strong>
                 <p>{v.upstream}</p>
+                {v.state !== "RETIRED" && (
+                  <PolicyEditor
+                    version={v}
+                    save={(data) =>
+                      run(async () => {
+                        await send(
+                          base + "/versions/" + v.id + "/policy",
+                          data,
+                          "PUT",
+                        );
+                        setVersions(await send(path));
+                      })
+                    }
+                  />
+                )}
                 {v.state === "PUBLISHED" && (
                   <form
                     onSubmit={(e) => {
@@ -213,7 +229,8 @@ export function Registry({
                         .then((rows) =>
                           show(
                             rows.length
-                              ? "Gateway ID : revision " + rows.join(", ")
+                              ? "Gateway ID : revision : circuit " +
+                                  rows.join(", ")
                               : "Waiting for gateway",
                           ),
                         )
@@ -259,5 +276,95 @@ export function Registry({
         </>
       )}
     </>
+  );
+}
+function PolicyEditor({
+  version,
+  save,
+}: {
+  version: Version;
+  save: (value: unknown) => void;
+}) {
+  const policy = version.policy
+    ? JSON.parse(version.policy)
+    : {
+        maxBytes: 1048576,
+        timeoutMs: 5000,
+        concurrency: 32,
+        allow: [],
+        deny: [],
+        origin: "",
+      };
+  return (
+    <details>
+      <summary>Gateway policy</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          function ips(name: string) {
+            return String(data.get(name))
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+          }
+          save({
+            origin: data.get("origin"),
+            allow: ips("allow"),
+            deny: ips("deny"),
+            timeoutMs: Number(data.get("timeoutMs")),
+            concurrency: Number(data.get("concurrency")),
+            maxBytes: Number(data.get("maxBytes")),
+          });
+        }}
+      >
+        <label>
+          Timeout (ms)
+          <input
+            type="number"
+            required
+            min={100}
+            max={30000}
+            name="timeoutMs"
+            defaultValue={policy.timeoutMs}
+          />
+        </label>
+        <label>
+          Max bytes
+          <input
+            type="number"
+            required
+            min={1}
+            max={8388608}
+            name="maxBytes"
+            defaultValue={policy.maxBytes}
+          />
+        </label>
+        <label>
+          Concurrent requests
+          <input
+            type="number"
+            required
+            min={1}
+            max={256}
+            name="concurrency"
+            defaultValue={policy.concurrency}
+          />
+        </label>
+        <label>
+          Allowed browser origin
+          <input name="origin" type="url" defaultValue={policy.origin} />
+        </label>
+        <label>
+          Allowed IPs
+          <input name="allow" defaultValue={policy.allow.join(",")} />
+        </label>
+        <label>
+          Blocked IPs
+          <input name="deny" defaultValue={policy.deny.join(",")} />
+        </label>
+        <button>Save policy</button>
+      </form>
+    </details>
   );
 }

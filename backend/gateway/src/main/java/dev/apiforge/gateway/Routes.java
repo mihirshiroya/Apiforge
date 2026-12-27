@@ -63,6 +63,12 @@ public class Routes implements RouteDefinitionRepository {
       route.setUri(upstream);
       route.setMetadata(
           Map.of(
+              "path",
+              s.prefix() + path,
+              "method",
+              pair[0],
+              "policy",
+              s.policy(),
               "major",
               s.major(),
               "tenant",
@@ -108,5 +114,29 @@ public class Routes implements RouteDefinitionRepository {
 
   public Mono<Void> delete(Mono<String> id) {
     return Mono.error(new UnsupportedOperationException());
+  }
+
+  org.springframework.web.cors.CorsConfiguration cors(
+      org.springframework.web.server.ServerWebExchange exchange) {
+    var req = exchange.getRequest();
+    var host = req.getHeaders().getHost();
+    if (host == null) return null;
+    var method = req.getHeaders().getAccessControlRequestMethod();
+    String verb = (method == null ? req.getMethod() : method).name();
+    for (var route : active) {
+      var m = route.getMetadata();
+      if (!verb.equals(m.get("method"))
+          || !host.getHostString().equals(m.get("tenant") + ".localhost")) continue;
+      if (!org.springframework.web.util.pattern.PathPatternParser.defaultInstance
+          .parse(m.get("path").toString())
+          .matches(req.getPath())) continue;
+      Policy policy = (Policy) m.get("policy");
+      var c = new org.springframework.web.cors.CorsConfiguration();
+      if (!policy.origin().isBlank()) c.addAllowedOrigin(policy.origin());
+      c.addAllowedMethod(verb);
+      c.setAllowedHeaders(List.of("X-API-Key", "Content-Type", "Accept"));
+      return c;
+    }
+    return null;
   }
 }

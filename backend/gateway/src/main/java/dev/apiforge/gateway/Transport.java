@@ -13,6 +13,12 @@ import org.springframework.web.server.WebFilter;
 @Configuration
 class Transport {
   @Bean
+  @Order(Ordered.HIGHEST_PRECEDENCE + 1)
+  org.springframework.web.cors.reactive.CorsWebFilter cors(Routes routes) {
+    return new org.springframework.web.cors.reactive.CorsWebFilter(routes::cors);
+  }
+
+  @Bean
   HttpClientCustomizer publicOnly() {
     return client ->
         client

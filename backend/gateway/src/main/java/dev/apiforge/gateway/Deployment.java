@@ -10,11 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 class Deployment {
   final RouteLocator routes;
+  final Protection protection;
   final StringRedisTemplate redis;
   final String instance = UUID.randomUUID().toString();
 
-  Deployment(RouteLocator routes, StringRedisTemplate redis) {
+  Deployment(Protection protection, RouteLocator routes, StringRedisTemplate redis) {
     this.routes = routes;
+    this.protection = protection;
     this.redis = redis;
   }
 
@@ -32,7 +34,12 @@ class Deployment {
       loaded.forEach(
           (id, rev) -> {
             String key = "loaded:" + id;
-            redis.opsForZSet().add(key, instance + ":" + rev, System.currentTimeMillis());
+            redis
+                .opsForZSet()
+                .add(
+                    key,
+                    instance + ":" + rev + ":" + protection.state(id),
+                    System.currentTimeMillis());
             redis.opsForZSet().removeRangeByScore(key, 0, System.currentTimeMillis() - 10000);
             redis.expire(key, Duration.ofSeconds(10));
           });

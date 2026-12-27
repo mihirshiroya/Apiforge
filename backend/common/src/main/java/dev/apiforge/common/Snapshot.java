@@ -11,7 +11,12 @@ public record Snapshot(
     String upstream,
     List<String> operations,
     String state,
-    long revision) {
+    long revision,
+    Policy policy) {
+  public Snapshot {
+    if (policy == null) policy = Policy.DEFAULT;
+  }
+
   public static final String HASH = "forge:routes:v1";
   public static final String TOPIC = "config.changes.v1";
 

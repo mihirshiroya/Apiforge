@@ -56,3 +56,9 @@ Supply a secret FORGE_PEPPER of at least 32 characters to the control plane and 
 Configure requests per second, burst size and a monthly UTC quota when creating a plan. Hard limits return 429 and Retry-After. Soft quota plans keep counting beyond the quota. Redis evaluates the bucket and quota atomically on one cluster slot. The gateway attempts to refund 5xx responses. During Redis failure only recently cached credentials can work for up to four seconds with a conservative local limit. This fallback does not reconstruct lost quota history.
 
 For the two-instance check, run ./dev, then in a separate terminal export FORGE_PEPPER from the same secret and launch the gateway JAR with FORGE_DEMO=true and --server.port=8083. Run `BURST_TEST=1 bash tests/routes.sh` from the repository root with k6 on PATH, the same pepper exported and both gateways healthy. This exercises revocation and two separate 200-request bursts against a shared quota and a shared token bucket.
+
+## Gateway protections
+
+A version can set a timeout, concurrency cap, body size limit, one allowed browser origin and exact allowed or blocked client IPs. The gateway uses the socket peer address. The shared tenant ceiling is 5,000 requests per second. Per-version circuits open at 50% failures after at least four calls and allow a recovery probe after 15 seconds.
+
+Provide FORGE_SIGNING_KEY to each gateway and its upstream verifier. The dev launcher otherwise generates a per-run secret. The X-Forge-Signature header is a hexadecimal HMAC-SHA256 over newline-separated version UUID, method, rewritten raw path with query, X-Forge-Time, X-Request-ID and hexadecimal SHA-256 of the body. Upstreams must verify the signature, freshness and replay protection before serving requests. Direct deployments without a signing secret refuse real upstream calls.

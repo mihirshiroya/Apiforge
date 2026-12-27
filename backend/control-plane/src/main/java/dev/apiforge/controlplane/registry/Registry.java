@@ -108,7 +108,7 @@ public class Registry {
   public List<Map<String, Object>> versions(@PathVariable UUID tenant, @PathVariable UUID api) {
     publisher(tenant);
     return db.sql(
-            "select id,major,state,upstream,operations::text from forge.versions where api_id=? order by major desc")
+            "select id,major,state,upstream,operations::text,policy::text from forge.versions where api_id=? order by major desc")
         .param(api)
         .query()
         .listOfRows();
@@ -201,5 +201,30 @@ public class Registry {
         .param(id)
         .update();
     identity.audit("transition", id.toString(), old.name(), state.name());
+  }
+
+  @PutMapping("/versions/{id}/policy")
+  public void configure(
+      @PathVariable UUID tenant,
+      @PathVariable UUID id,
+      @RequestBody dev.apiforge.common.Policy policy) {
+    publisher(tenant);
+    check(policy.valid());
+    String previous =
+        db.sql(
+                "select coalesce(policy::text,'{}') from forge.versions where id=? and state!='RETIRED' for update")
+            .param(id)
+            .query(String.class)
+            .optional()
+            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    String value = json.writeValueAsString(policy);
+    db.sql("update forge.versions set policy=?::jsonb,revision=revision+1 where id=?")
+        .params(value, id)
+        .update();
+    db.sql(
+            "insert into forge.outbox(tenant_id,version_id,revision,state) select tenant_id,id,revision,state from forge.versions where id=?")
+        .param(id)
+        .update();
+    identity.audit("policy", id.toString(), previous, value);
   }
 }
