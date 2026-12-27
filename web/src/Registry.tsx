@@ -154,12 +154,52 @@ export function Registry({
                           version: v.id,
                           name: data.get("name"),
                           approval: data.has("approval"),
+                          rate: Number(data.get("rate")),
+                          burst: Number(data.get("burst")),
+                          quota: Number(data.get("quota")),
+                          soft: data.has("soft"),
                         });
                         alert("Free plan created. Refresh the catalog.");
                       });
                     }}
                   >
                     <input name="name" defaultValue="Free" required />
+                    <label>
+                      Requests per second{" "}
+                      <input
+                        type="number"
+                        min="1"
+                        max="100000"
+                        name="rate"
+                        defaultValue={10}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Burst{" "}
+                      <input
+                        type="number"
+                        min="1"
+                        max="100000"
+                        name="burst"
+                        defaultValue={20}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Monthly quota{" "}
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000000000000"
+                        name="quota"
+                        defaultValue={10000}
+                        required
+                      />
+                    </label>
+                    <label>
+                      <input type="checkbox" name="soft" /> Allow overage
+                    </label>
                     <label>
                       <input type="checkbox" name="approval" /> Require approval
                     </label>

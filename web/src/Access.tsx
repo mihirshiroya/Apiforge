@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import type { request } from "./Workspace";
 type App = { id: string; name: string };
-type Sub = App & { mine: boolean; plan: string; status: string };
+type Sub = App & {
+  mine: boolean;
+  plan: string;
+  status: string;
+  used: number;
+  quota: number;
+};
 type Plan = App & {
   plan: string;
   major: number;
@@ -122,6 +128,10 @@ export function Access({
           <strong>
             {s.name} · {s.plan} · {s.status}
           </strong>
+          <label>
+            {s.used} of {s.quota} calls this month{" "}
+            <progress value={s.used} max={s.quota} />
+          </label>
           {manager &&
             s.status !== "CANCELLED" &&
             ["ACTIVE", "SUSPENDED", "CANCELLED"]

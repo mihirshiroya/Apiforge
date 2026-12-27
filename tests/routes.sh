@@ -15,7 +15,7 @@ cleanup() {
 }
 trap cleanup EXIT
 redis HSET forge:routes:v1 "$id" "{\"tenant\":\"$tenant\",\"id\":\"$id\",\"slug\":\"demo\",\"major\":1,\"upstream\":\"https://mock.apiforge.test\",\"operations\":[\"GET /pets/{id}\"],\"state\":\"PUBLISHED\",\"revision\":1}" >/dev/null
-redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$id\",\"environment\":\"test\",\"methods\":\"GET\",\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
+redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$id\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":10,\"burst\":20,\"quota\":10000,\"soft\":false,\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
 call() { curl --max-time 2 -s -H "X-API-Key: apf_test_${id}_$secret" -H "Host: $tenant.localhost" "$@"; }
 url=http://127.0.0.1:8081/demo/v1/pets/7
 start=$(node -p 'Date.now()')
@@ -29,6 +29,15 @@ for attempt in {1..50}; do
     test "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = 404
     redis DEL "$cache" >/dev/null
     test "$(call -o /dev/null -w '%{http_code}' "$url")" = 401
+    if [[ ${BURST_TEST:-} == 1 ]]; then
+      sleep 3
+      export TEST_KEY="apf_test_${id}_$secret" TENANT=$tenant
+      redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$tenant\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":10000,\"burst\":500,\"quota\":100,\"soft\":false,\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
+      k6 run --quiet tests/k6/burst.js
+      bucket=$(node -p "crypto.randomUUID()")
+      redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$bucket\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":1,\"burst\":100,\"quota\":1000,\"soft\":false,\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
+      k6 run --quiet -e RATE_TEST=1 tests/k6/burst.js
+    fi
     exit 0
   fi
   sleep 0.1

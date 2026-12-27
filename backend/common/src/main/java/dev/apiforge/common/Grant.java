@@ -14,7 +14,27 @@ public record Grant(
     String environment,
     String methods,
     long expires,
-    String digest) {
+    String digest,
+    Integer rate,
+    Integer burst,
+    Long quota,
+    Boolean soft) {
+  public Grant {
+    if (rate == null) rate = 10;
+    if (burst == null) burst = 20;
+    if (quota == null) quota = 10000L;
+    if (soft == null) soft = false;
+  }
+
+  public static String usage(UUID tenant, UUID sub) {
+    return "quota:{"
+        + tenant
+        + ":"
+        + sub
+        + "}:"
+        + java.time.YearMonth.now(java.time.ZoneOffset.UTC);
+  }
+
   private static final SecureRandom RANDOM = new SecureRandom();
 
   public static String secret() {

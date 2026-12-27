@@ -50,3 +50,9 @@ Route hosts use the workspace UUID followed by .localhost. Call port 8081 with t
 Create a plan on a published API. Public APIs with plans appear on the workspace's public catalog link. Members create their own developer apps, choose plans and request subscriptions. Plans can require publisher approval. Suspension and cancellation revoke the subscription's keys.
 
 Supply a secret FORGE_PEPPER of at least 32 characters to the control plane and gateway. For local development ./dev generates an ignored .local-pepper file on first use. Keep it private. Copy the one-time key and use the X-API-Key header. Test keys only work with the local mock hostname. Scopes are comma-separated HTTP methods. Rotation issues a 30-day key and shortens the old key's lifetime to at most five minutes. Redis holds the active authorization records. Losing this data requires reissuing affected keys.
+
+## Distributed limits
+
+Configure requests per second, burst size and a monthly UTC quota when creating a plan. Hard limits return 429 and Retry-After. Soft quota plans keep counting beyond the quota. Redis evaluates the bucket and quota atomically on one cluster slot. The gateway attempts to refund 5xx responses. During Redis failure only recently cached credentials can work for up to four seconds with a conservative local limit. This fallback does not reconstruct lost quota history.
+
+For the two-instance check, run ./dev, then in a separate terminal export FORGE_PEPPER from the same secret and launch the gateway JAR with FORGE_DEMO=true and --server.port=8083. Run `BURST_TEST=1 bash tests/routes.sh` from the repository root with k6 on PATH, the same pepper exported and both gateways healthy. This exercises revocation and two separate 200-request bursts against a shared quota and a shared token bucket.

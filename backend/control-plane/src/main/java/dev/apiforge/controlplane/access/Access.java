@@ -40,7 +40,21 @@ public class Access {
     this.pepper = pepper;
   }
 
-  public record Plan(UUID version, String name, boolean approval) {}
+  public record Plan(
+      UUID version,
+      String name,
+      boolean approval,
+      Integer rate,
+      Integer burst,
+      Long quota,
+      Boolean soft) {
+    public Plan {
+      if (soft == null) soft = false;
+      if (rate == null) rate = 10;
+      if (burst == null) burst = 20;
+      if (quota == null) quota = 10000L;
+    }
+  }
 
   public record Subscription(UUID application, UUID plan) {}
 
@@ -57,11 +71,18 @@ public class Access {
   @PostMapping("/plans")
   public UUID plan(@PathVariable UUID t, @RequestBody Plan p) {
     auth.require(t, OWNER, PUBLISHER);
+    check(
+        p.rate() > 0
+            && p.rate() <= 100000
+            && p.burst() > 0
+            && p.burst() <= 100000
+            && p.quota() > 0
+            && p.quota() <= 1000000000000L);
     check(p.name() != null && !p.name().isBlank() && p.name().length() <= 100);
     UUID id =
         db.sql(
-                "insert into forge.plans(tenant_id,version_id,name,approval) select tenant_id,id,?,? from forge.versions where id=? and state='PUBLISHED' returning id")
-            .params(p.name(), p.approval(), p.version())
+                "insert into forge.plans(tenant_id,version_id,name,approval,rate,burst,quota,soft) select tenant_id,id,?,?,?,?,?,? from forge.versions where id=? and state='PUBLISHED' returning id")
+            .params(p.name(), p.approval(), p.rate(), p.burst(), p.quota(), p.soft(), p.version())
             .query(UUID.class)
             .optional()
             .orElseThrow(Access::missing);
@@ -127,11 +148,17 @@ public class Access {
   @GetMapping("/subscriptions")
   public List<Map<String, Object>> subscriptions(@PathVariable UUID t) {
     var r = auth.require(t);
-    return db.sql(
-            "select s.id,s.status,a.name,p.name as plan,a.subject=? as mine from forge.subscriptions s join forge.applications a on s.app_id=a.id join forge.plans p on p.id=s.plan_id where a.subject=? or ?")
-        .params(actor(), actor(), r == OWNER || r == PUBLISHER)
-        .query()
-        .listOfRows();
+    var result =
+        db.sql(
+                "select s.id,s.status,p.rate,p.burst,p.quota,p.soft,a.name,p.name as plan,a.subject=? as mine from forge.subscriptions s join forge.applications a on s.app_id=a.id join forge.plans p on p.id=s.plan_id where a.subject=? or ?")
+            .params(actor(), actor(), r == OWNER || r == PUBLISHER)
+            .query()
+            .listOfRows();
+    for (var row : result) {
+      String usage = redis.opsForValue().get(Grant.usage(t, (UUID) row.get("id")));
+      row.put("used", usage == null ? 0 : Long.parseLong(usage));
+    }
+    return result;
   }
 
   @PutMapping("/subscriptions/{id}")
@@ -170,12 +197,15 @@ public class Access {
                 .methods()
                 .matches(
                     "(GET|PUT|POST|DELETE|PATCH|HEAD|OPTIONS)(,(GET|PUT|POST|DELETE|PATCH|HEAD|OPTIONS))*"));
-    UUID version =
-        db.sql(
-                "select p.version_id from forge.subscriptions s join forge.applications a on a.id=s.app_id join forge.plans p on p.id=s.plan_id where a.subject=? and s.id=? and s.status='ACTIVE' for update of s")
+    var version =
+        db
+            .sql(
+                "select p.version_id,p.rate,p.burst,p.quota,p.soft from forge.subscriptions s join forge.applications a on a.id=s.app_id join forge.plans p on p.id=s.plan_id where a.subject=? and s.id=? and s.status='ACTIVE' for update of s")
             .params(actor(), id)
-            .query(UUID.class)
-            .optional()
+            .query()
+            .listOfRows()
+            .stream()
+            .findFirst()
             .orElseThrow(Access::missing);
     UUID key = UUID.randomUUID();
     String secret = Grant.secret();
@@ -186,7 +216,18 @@ public class Access {
         .params(key, id, digest, options.environment(), options.methods(), expires)
         .update();
     var grant =
-        new Grant(t, version, id, options.environment(), options.methods(), expires, digest);
+        new Grant(
+            t,
+            (UUID) version.get("version_id"),
+            id,
+            options.environment(),
+            options.methods(),
+            expires,
+            digest,
+            (int) version.get("rate"),
+            (int) version.get("burst"),
+            (long) version.get("quota"),
+            (boolean) version.get("soft"));
     auth.audit("issue", key.toString(), null, options.methods());
     redis
         .opsForValue()

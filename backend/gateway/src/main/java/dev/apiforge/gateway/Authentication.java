@@ -23,6 +23,11 @@ class Authentication implements GlobalFilter, Ordered {
       Pattern.compile(
           "apf_(live|test)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([0-9A-Za-z]{44})");
   final ReactiveStringRedisTemplate redis;
+  final com.github.benmanes.caffeine.cache.Cache<String, Grant> recent =
+      com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+          .maximumSize(50000)
+          .expireAfterWrite(Duration.ofSeconds(4))
+          .build();
   final JsonMapper json;
   final String pepper;
 
@@ -53,6 +58,15 @@ class Authentication implements GlobalFilter, Ordered {
         .opsForValue()
         .get(Grant.key(tenant, id))
         .map(raw -> json.readValue(raw, Grant.class))
+        .doOnSuccess(
+            g -> {
+              if (g == null) recent.invalidate(Grant.key(tenant, id));
+              else recent.put(Grant.key(tenant, id), g);
+            })
+        .onErrorResume(
+            error ->
+                Mono.justOrEmpty(recent.getIfPresent(Grant.key(tenant, id)))
+                    .switchIfEmpty(Mono.error(error)))
         .onErrorMap(e -> new ResponseStatusException(SERVICE_UNAVAILABLE))
         .switchIfEmpty(Mono.error(new ResponseStatusException(UNAUTHORIZED)))
         .flatMap(
@@ -72,6 +86,7 @@ class Authentication implements GlobalFilter, Ordered {
               return redis
                   .opsForValue()
                   .set("used:" + tenant + ":" + id, Instant.now().toString(), Duration.ofDays(30))
+                  .onErrorComplete()
                   .then(Mono.defer(() -> chain.filter(exchange)));
             });
   }
