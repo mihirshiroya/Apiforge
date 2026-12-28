@@ -86,3 +86,11 @@ The local launcher enables a signed test adapter with an ephemeral FORGE_PAYMENT
 Open a workspace catalog to inspect operations, download the original specification and send a request through the local portal. Keys entered into the console stay in memory. After reviewing a downloaded specification, run `deploy/sdk tests/demo.yaml /tmp/pets-sdk` with a new destination to generate the TypeScript fetch SDK. The generator uses an isolated container without network access. The registry compares removed operations with the preceding major version. It does not detect every incompatible schema change.
 
 The relay enables email notices at 50%, 80% and 100% of each subscription's monthly quota and when a version is deprecated. A version's sunset is 90 days after deprecation. Configure an administrator-approved HTTPS endpoint and a random secret of at least 32 characters under forge.hooks.<workspace UUID>.url and .secret. Verify X-Forge-Signature using HMAC-SHA256 over the raw delivery body and deduplicate using its first line. Delivery retries use exponential backoff with a maximum of six attempts. Owners can inspect delivery history.
+
+## Operations and security review
+
+The services expose /actuator/prometheus, liveness and readiness. Keep these paths private at the ingress. The monitoring folder contains a scrape configuration and Grafana dashboard. Set FORGE_LOG_FORMAT=ecs for structured logs. Configure the OpenTelemetry exporter for your collector before enabling external export. The platform-admin OAuth scope must only be assigned by a trusted identity administrator. It grants tenant ID listing and adjustment of gateway request ceilings, including zero for suspension. Redis loss can reset ceilings.
+
+Rotate key peppers by configuring FORGE_PREVIOUS_PEPPER on gateways during the transition, setting the new FORGE_PEPPER everywhere, rotating all outstanding keys, and removing the old pepper after the overlap. Neither value belongs in source control.
+
+Run deploy/monitoring/check-security with local image names after building. Use SOAK_TEST=1 DURATION=30m RATE=2000 bash tests/routes.sh against a local demo stack with k6 installed and the same FORGE_PEPPER exported. The load generator and gateway share resources when run together. The test reports end-to-end latency and includes client overhead.

@@ -46,6 +46,11 @@ for attempt in {1..50}; do
       redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$bucket\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":1,\"burst\":100,\"quota\":1000,\"soft\":false,\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
       k6 run --quiet -e RATE_TEST=1 tests/k6/burst.js
     fi
+    if [[ ${SOAK_TEST:-} == 1 ]]; then
+      export TEST_KEY="apf_test_${id}_$secret" TENANT=$tenant
+      redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$tenant\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":10000,\"burst\":10000,\"quota\":100000000,\"soft\":false,\"expires\":$(( $(date +%s) + 86400 )),\"digest\":\"$digest\"}" EX 86400 >/dev/null
+      k6 run --quiet tests/k6/soak.js
+    fi
     exit 0
   fi
   sleep 0.1

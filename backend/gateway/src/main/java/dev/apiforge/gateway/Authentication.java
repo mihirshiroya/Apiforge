@@ -31,6 +31,9 @@ class Authentication implements GlobalFilter, Ordered {
   final JsonMapper json;
   final String pepper;
 
+  @Value("${forge.previous-pepper:}")
+  String previous;
+
   Authentication(
       ReactiveStringRedisTemplate redis,
       JsonMapper json,
@@ -74,7 +77,8 @@ class Authentication implements GlobalFilter, Ordered {
               if (!g.tenant().equals(tenant)
                   || !g.environment().equals(match.group(1))
                   || g.expires() <= Instant.now().getEpochSecond()
-                  || !g.matches(match.group(3), pepper))
+                  || !(g.matches(match.group(3), pepper)
+                      || previous.length() >= 32 && g.matches(match.group(3), previous)))
                 return Mono.error(new ResponseStatusException(UNAUTHORIZED));
               if (!g.version().toString().equals(route.getMetadata().get("version"))
                   || !Arrays.asList(g.methods().split(",")).contains(req.getMethod().name())

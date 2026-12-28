@@ -47,9 +47,19 @@ class Perimeter implements GlobalFilter, Ordered {
         .onErrorReturn(0L)
         .flatMap(
             count -> {
-              if (count <= 5000) return chain.filter(exchange);
-              exchange.getResponse().getHeaders().set("Retry-After", "1");
-              return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
+              return redis
+                  .opsForValue()
+                  .get("ceiling-limit:" + metadata.get("tenant"))
+                  .defaultIfEmpty("5000")
+                  .onErrorReturn("5000")
+                  .flatMap(
+                      value -> {
+                        if (Integer.parseInt(value) > 0 && count <= Integer.parseInt(value))
+                          return chain.filter(exchange);
+                        exchange.getResponse().getHeaders().set("Retry-After", "1");
+                        return Mono.error(
+                            new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
+                      });
             });
   }
 }

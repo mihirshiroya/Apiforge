@@ -222,6 +222,7 @@ class IsolationTest {
         call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
         assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
         base = base.replace("/api/v1/tenants", "");
+        call(403, "alice", "GET", "/api/v1/admin/tenants", "");
         assertTrue(call(200, "", "GET", "/api/catalog" + a, "").equals("[]"));
         assertTrue(call(200, "alice", "GET", "/v3/api-docs", "").contains("/publish"));
       }

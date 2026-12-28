@@ -1,3 +1,4 @@
+import { Admin } from "./Admin";
 import { lazy, Suspense } from "react";
 const Analytics = lazy(() => import("./Analytics"));
 import { Logs } from "./Logs";
@@ -99,6 +100,33 @@ export function Workspace() {
   return (
     <>
       <h1>Workspace</h1>
+      {signed &&
+        auth.tokenParsed?.scope?.split(" ").includes("platform-admin") && (
+          <Admin
+            send={async (id, n) => {
+              await auth.updateToken(30);
+              const path = "/api/v1/admin/tenants";
+              const headers = {
+                Authorization: "Bearer " + auth.token,
+                "Content-Type": "application/json",
+              };
+              if (
+                id &&
+                !(
+                  await fetch(path + "/" + id, {
+                    method: "PUT",
+                    headers,
+                    body: JSON.stringify(n),
+                  })
+                ).ok
+              )
+                throw Error();
+              const response = await fetch(path, { headers });
+              if (!response.ok) throw Error();
+              return response.json();
+            }}
+          />
+        )}
       <p role="status">{message}</p>
       {signed === false && (
         <>
