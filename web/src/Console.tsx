@@ -6,7 +6,12 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
   const [method, path] = op.split(" ");
   const [result, show] = useState("");
   const prefix = "/" + api.slug + "/v" + api.major;
-  const url = "http://" + tenant + ".localhost:8081" + prefix + path;
+  const url =
+    (import.meta.env.DEV
+      ? "http://" + tenant + ".localhost:8081"
+      : location.origin + "/try/" + tenant) +
+    prefix +
+    path;
   const download = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
@@ -65,7 +70,9 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
             const response = await fetch("/try/" + tenant + prefix + concrete, {
               method,
               headers: {
-                "X-API-Key": String(data.get("key")),
+                ...(data.get("scheme") === "jwt"
+                  ? { Authorization: "Bearer " + data.get("key") }
+                  : { "X-API-Key": String(data.get("key")) }),
                 "Content-Type": "application/json",
               },
               credentials: "omit",
@@ -75,7 +82,11 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
                 : String(data.get("body") ?? ""),
             });
             show(
-              response.status + " " + (await response.text()).slice(0, 20000),
+              response.status +
+                " " +
+                (response.headers.get("X-Request-ID") ?? "") +
+                " " +
+                (await response.text()).slice(0, 20000),
             );
           } catch {
             show("Request failed");
@@ -85,10 +96,18 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
         {Array.from(path.matchAll(/\{([^}]+)\}/g), (m) => (
           <input key={m[1]} name={"arg-" + m[1]} placeholder={m[1]} required />
         ))}
+        <label>
+          Authentication
+          <select name="scheme">
+            <option value="key">API key</option>
+            <option value="jwt">JWT (requires gateway flag)</option>
+          </select>
+        </label>
         <input
           type="password"
           name="key"
-          placeholder="API key"
+          placeholder="API key or token"
+          aria-label="API key or token"
           autoComplete="off"
           required
         />

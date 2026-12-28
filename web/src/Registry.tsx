@@ -356,6 +356,8 @@ function PolicyEditor({
           }
           save({
             origin: data.get("origin"),
+            canary: data.get("canary"),
+            weight: Number(data.get("weight")),
             allow: ips("allow"),
             deny: ips("deny"),
             timeoutMs: Number(data.get("timeoutMs")),
@@ -395,6 +397,26 @@ function PolicyEditor({
             max={256}
             name="concurrency"
             defaultValue={policy.concurrency}
+          />
+        </label>
+        <label>
+          Canary HTTPS origin (requires gateway flag)
+          <input
+            name="canary"
+            type="url"
+            placeholder="https://next.example.org"
+            defaultValue={policy.canary ?? ""}
+          />
+        </label>
+        <label>
+          Traffic to canary (%)
+          <input
+            name="weight"
+            type="number"
+            min="0"
+            max="100"
+            required
+            defaultValue={policy.weight ?? 0}
           />
         </label>
         <label>

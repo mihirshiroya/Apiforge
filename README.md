@@ -94,3 +94,16 @@ The services expose /actuator/prometheus, liveness and readiness. Keep these pat
 Rotate key peppers by configuring FORGE_PREVIOUS_PEPPER on gateways during the transition, setting the new FORGE_PEPPER everywhere, rotating all outstanding keys, and removing the old pepper after the overlap. Neither value belongs in source control.
 
 Run deploy/monitoring/check-security with local image names after building. Use SOAK_TEST=1 DURATION=30m RATE=2000 bash tests/routes.sh against a local demo stack with k6 installed and the same FORGE_PEPPER exported. The load generator and gateway share resources when run together. The test reports end-to-end latency and includes client overhead.
+
+## Launch features
+
+The first Step 14 release covers two opt-in gateway features. Both are off by default.
+
+- Enable FORGE_JWT_ENABLED=true with FORGE_JWT_ISSUER and FORGE_JWT_PUBLIC_KEY (base64 DER SubjectPublicKeyInfo, RSA 2048 bits or larger). Trust only an issuer that independently authorizes each grant. Use RS256 with audience apiforge-gateway, expiration, tenant_id and key_id claims. The key ID must identify an active live grant for the tenant and version. Its method restrictions, revocation and quotas still apply. Select JWT in the console and enter only the token. Send exactly one credential.
+- Enable FORGE_CANARY_ENABLED=true on every gateway replica. In Gateway policy enter an HTTPS origin without a trailing slash and an integer traffic percentage. Selection is random per request. Both upstreams share version limits and circuit state. The mock host stays local. Set the percentage to zero for immediate rollback on configuration refresh.
+
+### Local demo
+
+Run ./dev and register with a verified email. In Workspace choose Create demo workspace. This creates a private tenant-owned Pet directory API, imports tests/demo.yaml and publishes a sandbox plan. Register an app, subscribe, issue a test GET key and try pet ID 7. Use the returned request ID in Logs. Exceed four rapid requests to see 429. After the bucket refills, request pet ID fault repeatedly to simulate upstream failures. Check for 503 on a normal request while the circuit is open. The fixture exists only with FORGE_DEMO=true. Inspect metering after rollup, then use another account in another workspace to verify separation.
+
+The CI suite covers tenant separation, replay-safe metering, invoicing and the local gateway fault sequence in separate tests. Caching, declarative configuration, general mock generation, AI token pricing and later extensions remain outside this first launch increment.

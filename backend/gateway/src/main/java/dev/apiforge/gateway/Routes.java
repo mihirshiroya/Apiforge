@@ -148,7 +148,7 @@ public class Routes implements RouteDefinitionRepository {
       var c = new org.springframework.web.cors.CorsConfiguration();
       if (!policy.origin().isBlank()) c.addAllowedOrigin(policy.origin());
       c.addAllowedMethod(verb);
-      c.setAllowedHeaders(List.of("X-API-Key", "Content-Type", "Accept"));
+      c.setAllowedHeaders(List.of("X-API-Key", "Authorization", "Content-Type", "Accept"));
       return c;
     }
     return null;

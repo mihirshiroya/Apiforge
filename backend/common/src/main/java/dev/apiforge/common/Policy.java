@@ -8,11 +8,39 @@ public record Policy(
     int concurrency,
     String origin,
     List<String> allow,
-    List<String> deny) {
+    List<String> deny,
+    String canary,
+    Integer weight) {
+  public Policy {
+    if (weight == null) weight = 0;
+  }
+
+  public Policy(
+      int timeoutMs,
+      int maxBytes,
+      int concurrency,
+      String origin,
+      List<String> allow,
+      List<String> deny) {
+    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0);
+  }
+
+  private boolean validCanary() {
+    if (weight < 0 || weight > 100) return false;
+    if (canary == null || canary.isEmpty()) return weight == 0;
+    try {
+      var uri = java.net.URI.create(canary);
+      return "https".equals(uri.getScheme()) && uri.getRawPath().isEmpty() && Addresses.safe(uri);
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
+
   public static final Policy DEFAULT = new Policy(5000, 1048576, 32, "", List.of(), List.of());
 
   public boolean valid() {
-    return timeoutMs >= 100
+    return validCanary()
+        && timeoutMs >= 100
         && timeoutMs <= 30000
         && maxBytes > 0
         && maxBytes <= 8388608

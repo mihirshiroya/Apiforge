@@ -30,6 +30,7 @@ class Authentication implements GlobalFilter, Ordered {
           .build();
   final JsonMapper json;
   final String pepper;
+  final Bearer bearer;
 
   @Value("${forge.previous-pepper:}")
   String previous;
@@ -37,9 +38,11 @@ class Authentication implements GlobalFilter, Ordered {
   Authentication(
       ReactiveStringRedisTemplate redis,
       JsonMapper json,
+      Bearer bearer,
       @Value("${forge.pepper:}") String pepper) {
     this.redis = redis;
     this.json = json;
+    this.bearer = bearer;
     this.pepper = pepper;
   }
 
@@ -51,12 +54,33 @@ class Authentication implements GlobalFilter, Ordered {
     Route route = exchange.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
     var req = exchange.getRequest();
     var values = req.getHeaders().get("X-API-Key");
+    UUID tenant = UUID.fromString(route.getMetadata().get("tenant").toString());
+    var authorization = req.getHeaders().get("Authorization");
+    if (authorization != null) {
+      if (values != null || authorization.size() != 1)
+        return Mono.error(new ResponseStatusException(UNAUTHORIZED));
+      return bearer
+          .authenticate(authorization.getFirst(), tenant)
+          .switchIfEmpty(Mono.error(new ResponseStatusException(UNAUTHORIZED)))
+          .flatMap(id -> authorize(exchange, chain, tenant, id, "live", null));
+    }
     if (values == null || values.size() != 1)
       return Mono.error(new ResponseStatusException(UNAUTHORIZED));
     var match = FORMAT.matcher(values.getFirst());
     if (!match.matches()) return Mono.error(new ResponseStatusException(UNAUTHORIZED));
-    UUID tenant = UUID.fromString(route.getMetadata().get("tenant").toString());
-    UUID id = UUID.fromString(match.group(2));
+    return authorize(
+        exchange, chain, tenant, UUID.fromString(match.group(2)), match.group(1), match.group(3));
+  }
+
+  private Mono<Void> authorize(
+      ServerWebExchange exchange,
+      GatewayFilterChain chain,
+      UUID tenant,
+      UUID id,
+      String environment,
+      String secret) {
+    Route route = exchange.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
+    var req = exchange.getRequest();
     return redis
         .opsForValue()
         .get(Grant.key(tenant, id))
@@ -75,10 +99,11 @@ class Authentication implements GlobalFilter, Ordered {
         .flatMap(
             g -> {
               if (!g.tenant().equals(tenant)
-                  || !g.environment().equals(match.group(1))
+                  || !g.environment().equals(environment)
                   || g.expires() <= Instant.now().getEpochSecond()
-                  || !(g.matches(match.group(3), pepper)
-                      || previous.length() >= 32 && g.matches(match.group(3), previous)))
+                  || secret != null
+                      && !(g.matches(secret, pepper)
+                          || previous.length() >= 32 && g.matches(secret, previous)))
                 return Mono.error(new ResponseStatusException(UNAUTHORIZED));
               if (!g.version().toString().equals(route.getMetadata().get("version"))
                   || !Arrays.asList(g.methods().split(",")).contains(req.getMethod().name())

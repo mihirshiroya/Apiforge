@@ -27,6 +27,10 @@ class LocalDemo implements GlobalFilter, Ordered {
       return chain.filter(exchange);
     }
     exchange.getAttributes().put("forwarded", true);
+    if (exchange.getRequest().getPath().value().equals("/pets/fault"))
+      return Mono.error(
+          new org.springframework.web.server.ResponseStatusException(
+              org.springframework.http.HttpStatus.BAD_GATEWAY));
     var response = exchange.getResponse();
     response.getHeaders().set("X-API-Version", "v" + route.getMetadata().get("major"));
     response.getHeaders().setContentType(MediaType.TEXT_PLAIN);

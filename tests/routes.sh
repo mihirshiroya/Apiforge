@@ -37,6 +37,25 @@ for attempt in {1..50}; do
       done
       test "$counts" = $'1\t1'
     fi
+    if [[ ${CHECK_EVENTS:-} == 1 && ${BURST_TEST:-} != 1 && ${SOAK_TEST:-} != 1 ]]; then
+      demo_grant() {
+        local sub
+        sub=$(node -p 'crypto.randomUUID()')
+        redis SET "$cache" "{\"tenant\":\"$tenant\",\"version\":\"$id\",\"subscription\":\"$sub\",\"environment\":\"test\",\"methods\":\"GET\",\"rate\":20,\"burst\":20,\"quota\":$1,\"soft\":false,\"expires\":$(( $(date +%s) + 120 )),\"digest\":\"$digest\"}" EX 120 >/dev/null
+      }
+      status() { call -o /dev/null -w '%{http_code}' "$1"; }
+      demo_grant 1
+      test "$(status "$url")" = 200
+      test "$(status "$url")" = 429
+      demo_grant 100
+      for attempt in {1..6}; do
+        code=$(status "${url%/*}/fault")
+        if [[ $code == 503 ]]; then break; fi
+        test "$code" = 502
+      done
+      test "$(status "$url")" = 503
+      echo 'Verified quota denial and open circuit'
+    fi
     if [[ ${BURST_TEST:-} == 1 ]]; then
       sleep 3
       export TEST_KEY="apf_test_${id}_$secret" TENANT=$tenant

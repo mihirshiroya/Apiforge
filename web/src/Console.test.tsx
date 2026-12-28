@@ -20,7 +20,27 @@ it("lists the operation and language examples without embedding a key", () => {
     "requests.request",
     "/pets/v1/pets/{id}",
     "Download OpenAPI",
+    "JWT (requires gateway flag)",
   ])
     expect(page).toContain(sample);
   expect(page).not.toContain("apf_live_");
+});
+import { seed, Checklist } from "./Demo";
+it("creates the demo plan after publication", async () => {
+  const paths: string[] = [];
+  const ids = ["tenant", "api", "version", null, "plan"];
+  expect(
+    await seed(async (path) => {
+      paths.push(path);
+      return ids.shift();
+    }),
+  ).toBe("tenant");
+  expect(paths).toEqual([
+    "",
+    "/tenant/apis",
+    "/tenant/apis/api/versions",
+    "/tenant/versions/version/publish",
+    "/tenant/plans",
+  ]);
+  expect(renderToStaticMarkup(<Checklist />)).toContain("test key");
 });

@@ -1,3 +1,4 @@
+import { seed, Checklist } from "./Demo";
 import { Admin } from "./Admin";
 import { lazy, Suspense } from "react";
 const Analytics = lazy(() => import("./Analytics"));
@@ -143,6 +144,15 @@ export function Workspace() {
           <button onClick={() => auth.logout({ redirectUri: location.origin })}>
             Sign out
           </button>
+          <Checklist />
+          {import.meta.env.DEV && (
+            <button
+              disabled={message === "Working…"}
+              onClick={() => void run(async () => refresh(await seed(request)))}
+            >
+              Create demo workspace
+            </button>
+          )}
           {invitation && (
             <button
               onClick={() =>
