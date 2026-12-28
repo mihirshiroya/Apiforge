@@ -92,6 +92,7 @@ public class Routes implements RouteDefinitionRepository {
               "X-Forwarded-For",
               "Proxy-Authorization"))
         filters.add(new FilterDefinition("RemoveRequestHeader=" + header));
+ if(s.deprecated()!=null&&s.state().equals("DEPRECATED")){filters.add(new FilterDefinition("SetResponseHeader=Deprecation,@"+s.deprecated()));var sunset=new FilterDefinition();sunset.setName("SetResponseHeader");sunset.setArgs(Map.of("name","Sunset","value",java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(java.time.Instant.ofEpochSecond(s.deprecated()+7776000).atZone(java.time.ZoneOffset.UTC))));filters.add(sunset);}
       filters.add(new FilterDefinition("StripPrefix=2"));
       String prefix = upstream.getPath();
       if (prefix != null && prefix.length() > 1)

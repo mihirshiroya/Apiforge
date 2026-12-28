@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Pet directory
+  version: '1'
+paths:
+  /pets/{id}:
+    get:
+      operationId: getPet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+              example: {name: Milo}

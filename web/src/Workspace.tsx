@@ -54,6 +54,7 @@ export function Workspace() {
       ? location.hash.match(/^#invite=([a-f0-9-]{36})\/([a-f0-9-]{36})$/)
       : null,
   );
+  const [history, setHistory] = useState("");
   const owner = teams.find((t) => t.tenant_id === id)?.role === "OWNER";
   async function run(action: () => Promise<void>) {
     show("Working…");
@@ -84,6 +85,7 @@ export function Workspace() {
   useEffect(() => {
     let current = true;
     setMembers([]);
+    setHistory("");
     if (owner)
       request("/" + id + "/members")
         .then((m) => {
@@ -180,6 +182,22 @@ export function Workspace() {
           {owner && (
             <>
               <h2>Members</h2>
+              <button
+                onClick={() =>
+                  run(async () =>
+                    setHistory(
+                      JSON.stringify(
+                        await request("/" + id + "/deliveries"),
+                        null,
+                        2,
+                      ),
+                    ),
+                  )
+                }
+              >
+                Notification history
+              </button>
+              <pre>{history}</pre>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

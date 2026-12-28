@@ -12,7 +12,7 @@ public record Snapshot(
     List<String> operations,
     String state,
     long revision,
-    Policy policy) {
+    Policy policy,Long deprecated) {
   public Snapshot {
     if (policy == null) policy = Policy.DEFAULT;
   }

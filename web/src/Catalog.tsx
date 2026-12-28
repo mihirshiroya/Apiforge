@@ -36,6 +36,11 @@ export function Catalog() {
   return (
     <>
       <h1>API catalog</h1>
+      {tenant && (
+        <a href={"/api/catalog/" + encodeURIComponent(tenant) + "/changes"}>
+          Release history
+        </a>
+      )}
       {tenant ? (
         <input
           placeholder="Search APIs"

@@ -1,3 +1,4 @@
+import { Console } from "./Console";
 import { Billing, Estimate } from "./Billing";
 import { useEffect, useState } from "react";
 import type { request } from "./Workspace";
@@ -10,6 +11,8 @@ type Sub = App & {
   quota: number;
 };
 type Plan = App & {
+  spec: string;
+  operations: string;
   pricing: string;
   plan: string;
   major: number;
@@ -100,6 +103,7 @@ export function Access({
                 {p.name} · {p.plan}
               </strong>
               <p>{p.description}</p>
+              <Console tenant={tenant} api={p} />
               <Estimate pricing={p.pricing} />
               <code>
                 {tenant}.localhost/{p.slug}/v{p.major}

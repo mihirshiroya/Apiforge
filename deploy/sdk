@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+input=$(realpath "${1:?Pass a downloaded OpenAPI JSON or YAML file}")
+output=${2:?Pass a new output directory}
+test -f "$input"
+mkdir "$output"
+cid=$(docker create --network none --cap-drop=ALL --security-opt=no-new-privileges --user 0:0 openapitools/openapi-generator-cli:v7.15.0 generate -i /tmp/spec.yaml -g typescript-fetch -o /tmp/sdk)
+trap 'docker rm "$cid" >/dev/null' EXIT
+stage=$(mktemp -d)
+install -m 0644 "$input" "$stage/input"
+docker cp "$stage/input" "$cid:/tmp/spec.yaml"
+rm -f "$stage/input"; rmdir "$stage"
+docker start -a "$cid"
+docker cp "$cid:/tmp/sdk/." "$output/"
+test -s "$output/index.ts"

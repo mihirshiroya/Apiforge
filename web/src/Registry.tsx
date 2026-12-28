@@ -145,6 +145,19 @@ export function Registry({
                   /v{v.major} · {v.state}
                 </strong>
                 <p>{v.upstream}</p>
+                <p>
+                  Removed since previous version:{" "}
+                  {(
+                    (versions.find((old) => old.major === v.major - 1)
+                      ? JSON.parse(
+                          versions.find((old) => old.major === v.major - 1)!
+                            .operations,
+                        )
+                      : []) as string[]
+                  )
+                    .filter((x) => !JSON.parse(v.operations).includes(x))
+                    .join(", ") || "None"}
+                </p>
                 {v.state !== "RETIRED" && (
                   <PolicyEditor
                     version={v}

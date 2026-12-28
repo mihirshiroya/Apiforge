@@ -216,6 +216,7 @@ class IsolationTest {
         call(200, "sam", "PUT", a + "/subscriptions/" + sub, "{\"status\":\"SUSPENDED\"}");
         assertEquals("[]", call(200, "alice", "GET", a + "/keys", ""));
         call(409, "sam", "POST", a + path + "/publish", "");
+call(200,"alice","GET",a+"/deliveries","");call(404,"bob","GET",a+"/deliveries","");
         call(200, "sam", "POST", a + path + "/state", "\"DEPRECATED\"");
         call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
         assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
