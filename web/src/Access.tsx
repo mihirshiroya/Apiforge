@@ -1,3 +1,4 @@
+import { Billing, Estimate } from "./Billing";
 import { useEffect, useState } from "react";
 import type { request } from "./Workspace";
 type App = { id: string; name: string };
@@ -9,6 +10,7 @@ type Sub = App & {
   quota: number;
 };
 type Plan = App & {
+  pricing: string;
   plan: string;
   major: number;
   description: string;
@@ -64,6 +66,7 @@ export function Access({
   }, [tenant]);
   return (
     <>
+      <Billing base={base + "/invoices"} send={send} />
       <h2>Developer apps</h2>
       <p role="status">{message}</p>
       <form
@@ -97,6 +100,7 @@ export function Access({
                 {p.name} · {p.plan}
               </strong>
               <p>{p.description}</p>
+              <Estimate pricing={p.pricing} />
               <code>
                 {tenant}.localhost/{p.slug}/v{p.major}
               </code>

@@ -170,16 +170,49 @@ export function Registry({
                           version: v.id,
                           name: data.get("name"),
                           approval: data.has("approval"),
+                          pricing: Object.fromEntries(
+                            [
+                              "model",
+                              "monthly",
+                              "unit",
+                              "threshold",
+                              "additional",
+                            ].map((k) => [k, data.get(k)]),
+                          ),
                           rate: Number(data.get("rate")),
                           burst: Number(data.get("burst")),
                           quota: Number(data.get("quota")),
                           soft: data.has("soft"),
                         });
-                        alert("Free plan created. Refresh the catalog.");
+                        alert("Plan created. Refresh the catalog.");
                       });
                     }}
                   >
                     <input name="name" defaultValue="Free" required />
+                    <select name="model">
+                      {[
+                        "FREE",
+                        "FLAT",
+                        "PER_REQUEST",
+                        "TIERED",
+                        "INCLUDED",
+                      ].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    {["monthly", "unit", "threshold", "additional"].map((x) => (
+                      <label key={x}>
+                        {x}{" "}
+                        <input
+                          name={x}
+                          type="number"
+                          defaultValue={0}
+                          min={0}
+                          step={x === "threshold" ? 1 : "any"}
+                          required
+                        />
+                      </label>
+                    ))}
                     <label>
                       Requests per second{" "}
                       <input
@@ -219,7 +252,7 @@ export function Registry({
                     <label>
                       <input type="checkbox" name="approval" /> Require approval
                     </label>
-                    <button>Add free plan</button>
+                    <button>Add plan</button>
                   </form>
                 )}
                 {v.state === "PUBLISHED" && (

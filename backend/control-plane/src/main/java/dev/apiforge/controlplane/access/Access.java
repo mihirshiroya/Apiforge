@@ -47,7 +47,8 @@ public class Access {
       Integer rate,
       Integer burst,
       Long quota,
-      Boolean soft, dev.apiforge.controlplane.billing.Pricing pricing) {
+      Boolean soft,
+      dev.apiforge.controlplane.billing.Pricing pricing) {
     public Plan {
       if (soft == null) soft = false;
       if (rate == null) rate = 10;
@@ -82,7 +83,15 @@ public class Access {
     UUID id =
         db.sql(
                 "insert into forge.plans(tenant_id,version_id,name,approval,rate,burst,quota,soft,pricing) select tenant_id,id,?,?,?,?,?,?,? from forge.versions where id=? and state='PUBLISHED' returning id")
-            .params(p.name(), p.approval(), p.rate(), p.burst(), p.quota(), p.soft(), p.pricing()==null?"{}":json.writeValueAsString(p.pricing()),p.version())
+            .params(
+                p.name(),
+                p.approval(),
+                p.rate(),
+                p.burst(),
+                p.quota(),
+                p.soft(),
+                p.pricing() == null ? "{}" : json.writeValueAsString(p.pricing()),
+                p.version())
             .query(UUID.class)
             .optional()
             .orElseThrow(Access::missing);

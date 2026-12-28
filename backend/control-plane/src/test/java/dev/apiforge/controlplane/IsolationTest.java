@@ -65,7 +65,7 @@ class IsolationTest {
           new SpringApplicationBuilder(Application.class, Fixtures.class)
               .run(
                   "--server.port=0",
-"--forge.payment-key="+dev.apiforge.common.Grant.secret(),
+                  "--forge.payment-key=" + dev.apiforge.common.Grant.secret(),
                   "--spring.data.redis.port=" + redis.getMappedPort(6379),
                   "--forge.pepper=" + dev.apiforge.common.Grant.secret(),
                   "--spring.datasource.url=" + pg.getJdbcUrl(),
@@ -154,7 +154,9 @@ class IsolationTest {
                     "sam",
                     "POST",
                     a + "/plans",
-                    "{\"name\":\"Free\",\"version\":\"" + v + "\",\"pricing\":{\"model\":\"PER_REQUEST\",\"unit\":1},\"approval\":true}")
+                    "{\"name\":\"Free\",\"version\":\""
+                        + v
+                        + "\",\"pricing\":{\"model\":\"PER_REQUEST\",\"unit\":1},\"approval\":true}")
                 .replace("\"", "");
         assertTrue(call(200, "alice", "GET", a + "/catalog", "").contains("Pets"));
         String appId =
@@ -174,23 +176,36 @@ class IsolationTest {
         call(200, "sam", "PUT", a + "/subscriptions/" + sub, "{\"status\":\"ACTIVE\"}");
         call(404, "sam", "POST", issue, options);
         String issued = call(200, "alice", "POST", issue, options);
- var meter=app.getBean(dev.apiforge.controlplane.billing.Meter.class);
- var tx=app.getBean(org.springframework.transaction.support.TransactionTemplate.class);
- var db=app.getBean(org.springframework.jdbc.core.simple.JdbcClient.class);
- var future=java.time.YearMonth.now(java.time.ZoneOffset.UTC).plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).plusHours(7).toInstant();
- for(int replay=0;replay<2;replay++)tx.executeWithoutResult(s->{
- db.sql("select set_config('forge.tenant',?,true)").param(a.substring(1)).query().singleRow();
- meter.record(UUID.fromString(sub),System.currentTimeMillis()/3600000,42);
- meter.close(future);
- });
- var docs=new tools.jackson.databind.json.JsonMapper().readTree(call(200,"alice","GET",a+"/invoices",""));
- assertEquals(1,docs.size());
- assertEquals(42,docs.get(0).get("calls").asInt());
- String invoice=a+"/invoices/"+docs.get(0).get("id").asString();
- assertTrue(call(200,"alice","GET",invoice+"/pdf","").startsWith("%PDF"));
- call(404,"bob","GET",invoice+"/pdf","");
- call(200,"alice","POST",invoice+"/test-payment","");
- call(400,"alice","POST",invoice+"/test-payment","");
+        var meter = app.getBean(dev.apiforge.controlplane.billing.Meter.class);
+        var tx = app.getBean(org.springframework.transaction.support.TransactionTemplate.class);
+        var db = app.getBean(org.springframework.jdbc.core.simple.JdbcClient.class);
+        var future =
+            java.time.YearMonth.now(java.time.ZoneOffset.UTC)
+                .plusMonths(1)
+                .atDay(1)
+                .atStartOfDay(java.time.ZoneOffset.UTC)
+                .plusHours(7)
+                .toInstant();
+        for (int replay = 0; replay < 2; replay++)
+          tx.executeWithoutResult(
+              s -> {
+                db.sql("select set_config('forge.tenant',?,true)")
+                    .param(a.substring(1))
+                    .query()
+                    .singleRow();
+                meter.record(UUID.fromString(sub), System.currentTimeMillis() / 3600000, 42);
+                meter.close(future);
+              });
+        var docs =
+            new tools.jackson.databind.json.JsonMapper()
+                .readTree(call(200, "alice", "GET", a + "/invoices", ""));
+        assertEquals(1, docs.size());
+        assertEquals(42, docs.get(0).get("calls").asInt());
+        String invoice = a + "/invoices/" + docs.get(0).get("id").asString();
+        assertTrue(call(200, "alice", "GET", invoice + "/pdf", "").startsWith("%PDF"));
+        call(404, "bob", "GET", invoice + "/pdf", "");
+        call(200, "alice", "POST", invoice + "/test-payment", "");
+        call(400, "alice", "POST", invoice + "/test-payment", "");
         String key = issued.split("_")[2];
         assertFalse(call(200, "alice", "GET", a + "/keys", "").contains("apf_live"));
         call(404, "bob", "DELETE", a + "/keys/" + key, "");

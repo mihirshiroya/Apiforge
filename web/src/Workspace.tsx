@@ -37,6 +37,8 @@ export async function request(
           ? "Resource missing or invitation expired"
           : "Request failed (" + response.status + ")",
     );
+  if (response.headers.get("content-type")?.includes("application/pdf"))
+    return response.blob();
   const text = await response.text();
   if (response.headers.get("content-type")?.includes("text/csv")) return text;
   return text ? JSON.parse(text) : undefined;

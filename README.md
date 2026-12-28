@@ -74,3 +74,9 @@ Owners, publishers and analysts can search the most recent 100 matching requests
 The worker populates minute and hour materialized views. The dashboard refreshes every 15 seconds and shows UTC traffic, server errors and p95 latency. Developers see only subscriptions owned by their account. CSV exports follow the same access rules. Counts use distinct event IDs. Approximate latency percentiles can include replayed samples.
 
 Run `bash tests/analytics.sh` after the stack has initialized. The benchmark creates a disposable ClickHouse container and checks the 30-day report against 100,000 generated records.
+
+## Metering and test payments
+
+Plan IDs identify immutable USD price versions. Create a new plan to change pricing. Included plans apply the monthly fee plus the additional rate above the threshold. Tiered plans use the unit price through the threshold and the additional rate thereafter. The hourly job runs at minute 5 UTC when the relay is enabled. It replaces closed-hour counts from distinct ClickHouse events and issues one immutable invoice per subscription/month after a six-hour grace period. Late usage within retention carries forward. Credits are separate owner adjustments.
+
+The local launcher enables a signed test adapter with an ephemeral FORGE_PAYMENT_KEY. Test payments only settle simulated balances. No external provider is configured. The sender and verifier share a process.
