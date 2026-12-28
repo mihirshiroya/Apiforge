@@ -6,6 +6,7 @@ if [[ -z ${FORGE_PEPPER:-} ]]; then
   export FORGE_PEPPER=$(cat .local-pepper)
 fi
 if [[ -z ${FORGE_SIGNING_KEY:-} ]]; then export FORGE_SIGNING_KEY=$(openssl rand -hex 32); fi
+export FORGE_PAYMENT_KEY=$(openssl rand -hex 32)
 docker compose up -d --wait
 (cd web && npm ci && npx prettier --check src vite.config.ts index.html tsconfig.json && npm test && npm run build)
 mvn -B -f backend/pom.xml verify spotless:check
