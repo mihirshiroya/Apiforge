@@ -47,7 +47,7 @@ public class Access {
       Integer rate,
       Integer burst,
       Long quota,
-      Boolean soft) {
+      Boolean soft, dev.apiforge.controlplane.billing.Pricing pricing) {
     public Plan {
       if (soft == null) soft = false;
       if (rate == null) rate = 10;
@@ -81,8 +81,8 @@ public class Access {
     check(p.name() != null && !p.name().isBlank() && p.name().length() <= 100);
     UUID id =
         db.sql(
-                "insert into forge.plans(tenant_id,version_id,name,approval,rate,burst,quota,soft) select tenant_id,id,?,?,?,?,?,? from forge.versions where id=? and state='PUBLISHED' returning id")
-            .params(p.name(), p.approval(), p.rate(), p.burst(), p.quota(), p.soft(), p.version())
+                "insert into forge.plans(tenant_id,version_id,name,approval,rate,burst,quota,soft,pricing) select tenant_id,id,?,?,?,?,?,?,? from forge.versions where id=? and state='PUBLISHED' returning id")
+            .params(p.name(), p.approval(), p.rate(), p.burst(), p.quota(), p.soft(), p.pricing()==null?"{}":json.writeValueAsString(p.pricing()),p.version())
             .query(UUID.class)
             .optional()
             .orElseThrow(Access::missing);
@@ -95,7 +95,7 @@ public class Access {
       @PathVariable UUID t, @RequestParam(defaultValue = "") String q) {
     var role = auth.require(t);
     return db.sql(
-            "select p.id,a.name,a.slug,v.major,a.description,p.name as plan,p.approval from forge.plans p join forge.versions v on v.id=p.version_id join forge.apis a on a.id=v.api_id where v.state='PUBLISHED' and (a.visibility='PUBLIC' or ?) and a.name ilike ? order by a.slug")
+            "select p.id,a.name,a.slug,v.major,a.description,p.name as plan,p.pricing,p.approval from forge.plans p join forge.versions v on v.id=p.version_id join forge.apis a on a.id=v.api_id where v.state='PUBLISHED' and (a.visibility='PUBLIC' or ?) and a.name ilike ? order by a.slug")
         .params(role == OWNER || role == PUBLISHER, "%" + q + "%")
         .query()
         .listOfRows();
