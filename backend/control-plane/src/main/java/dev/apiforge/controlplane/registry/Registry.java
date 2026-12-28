@@ -193,7 +193,8 @@ public class Registry {
             .optional()
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     if (state.ordinal() != old.ordinal() + 1) throw new ResponseStatusException(CONFLICT);
-    db.sql("update forge.versions set state=?,deprecated_at=case when state='PUBLISHED' then now() else deprecated_at end,revision=revision+1 where id=?")
+    db.sql(
+            "update forge.versions set state=?,deprecated_at=case when state='PUBLISHED' then now() else deprecated_at end,revision=revision+1 where id=?")
         .params(state.name(), id)
         .update();
     db.sql(

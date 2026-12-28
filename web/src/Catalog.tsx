@@ -1,6 +1,9 @@
+import { Console } from "./Console";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 type Entry = {
+  operations: string;
+  spec: string;
   slug: string;
   name: string;
   major: number;
@@ -65,6 +68,7 @@ export function Catalog() {
                   {entry.name} · /{entry.slug}/v{entry.major}
                 </strong>
                 <p>{entry.description}</p>
+                {tenant && <Console api={entry} tenant={tenant} />}
               </div>
               <Link to="/workspace">{entry.plan} · Subscribe</Link>
             </article>

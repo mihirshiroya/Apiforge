@@ -22,10 +22,14 @@ class PublicCatalog {
         .query()
         .listOfRows();
   }
-@GetMapping("/api/catalog/{tenant}/changes")
-@Transactional(readOnly=true)
-public List<Map<String,Object>> changes(@PathVariable UUID tenant){
-db.sql("select set_config('forge.tenant',?,true)").param(tenant.toString()).query().singleRow();
-return db.sql("select a.slug,v.major,l.at,l.replacement from forge.audit_log l join forge.versions v on l.target=v.id::text join forge.apis a on a.id=v.api_id where l.action='transition' and a.visibility='PUBLIC' order by at desc limit 100").query().listOfRows();
-}
+
+  @GetMapping("/api/catalog/{tenant}/changes")
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> changes(@PathVariable UUID tenant) {
+    db.sql("select set_config('forge.tenant',?,true)").param(tenant.toString()).query().singleRow();
+    return db.sql(
+            "select a.slug,v.major,l.at,l.replacement from forge.audit_log l join forge.versions v on l.target=v.id::text join forge.apis a on a.id=v.api_id where l.action='transition' and a.visibility='PUBLIC' order by at desc limit 100")
+        .query()
+        .listOfRows();
+  }
 }

@@ -43,7 +43,8 @@ class RoutesTest {
             List.of("GET /pets/{id}"),
             "PUBLISHED",
             1,
-            null,null);
+            null,
+            null);
     var route = Routes.routes(snapshot).getFirst();
     assertEquals(tenant.toString(), route.getMetadata().get("tenant"));
     assertEquals(3, route.getPredicates().size());

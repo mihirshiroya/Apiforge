@@ -80,3 +80,9 @@ Run `bash tests/analytics.sh` after the stack has initialized. The benchmark cre
 Plan IDs identify immutable USD price versions. Create a new plan to change pricing. Included plans apply the monthly fee plus the additional rate above the threshold. Tiered plans use the unit price through the threshold and the additional rate thereafter. The hourly job runs at minute 5 UTC when the relay is enabled. It replaces closed-hour counts from distinct ClickHouse events and issues one immutable invoice per subscription/month after a six-hour grace period. Late usage within retention carries forward. Credits are separate owner adjustments.
 
 The local launcher enables a signed test adapter with an ephemeral FORGE_PAYMENT_KEY. Test payments only settle simulated balances. No external provider is configured. The sender and verifier share a process.
+
+## Developer tools and notifications
+
+Open a workspace catalog to inspect operations, download the original specification and send a request through the local portal. Keys entered into the console stay in memory. After reviewing a downloaded specification, run `deploy/sdk tests/demo.yaml /tmp/pets-sdk` with a new destination to generate the TypeScript fetch SDK. The generator uses an isolated container without network access. The registry compares removed operations with the preceding major version. It does not detect every incompatible schema change.
+
+The relay enables email notices at 50%, 80% and 100% of each subscription's monthly quota and when a version is deprecated. A version's sunset is 90 days after deprecation. Configure an administrator-approved HTTPS endpoint and a random secret of at least 32 characters under forge.hooks.<workspace UUID>.url and .secret. Verify X-Forge-Signature using HMAC-SHA256 over the raw delivery body and deduplicate using its first line. Delivery retries use exponential backoff with a maximum of six attempts. Owners can inspect delivery history.
