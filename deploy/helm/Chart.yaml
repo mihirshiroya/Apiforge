@@ -1,0 +1,4 @@
+apiVersion: v2
+name: apiforge
+description: APIForge services with externally managed data stores
+version: 0.1.0

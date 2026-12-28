@@ -1,6 +1,6 @@
 # APIForge
 
-Step 1 of the API management platform. This foundation includes three runnable Spring Boot services, a shared Maven module and a React portal. The catalog is an empty state. The status page reads live health responses. No tenant accounts or API routes are provisioned yet.
+APIForge includes a Spring control plane, gateway, usage worker and React developer portal. Start with the local setup below. See [deployment and recovery](deploy/runbook.md) and [release checks](deploy/monitoring/RESULTS.md) before deploying.
 
 ## Local development
 

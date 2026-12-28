@@ -1,0 +1,4 @@
+**
+!backend/*/target/*.jar
+!web/dist/**
+!deploy/nginx.conf

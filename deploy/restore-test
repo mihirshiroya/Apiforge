@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+db="drill_$(date +%s)_$$"
+pg() { docker compose exec -T postgres "$@"; }
+pg createdb -U forge "$db"
+trap 'pg dropdb -U forge "$db"' EXIT
+pg pg_dump -Fc -U forge forge | pg pg_restore --exit-on-error -U forge -d "$db"
+for table in public.flyway_schema_history forge.tenants forge.invoices; do
+  count() { pg psql -U forge -d "$1" -Atqc "select count(*) from $table"; }
+  test "$(count forge)" = "$(count "$db")"
+done
+echo 'Restore verified in disposable database'

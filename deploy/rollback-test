@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Exercise replacement and recovery using only disposable local containers.
+set -euo pipefail
+image=$(docker image inspect -f '{{.Id}}' "${REPOSITORY:-apiforge}/web:${TAG:-local}")
+container=
+cleanup() { if [[ -n $container ]]; then docker rm -f "$container" >/dev/null; fi; }
+trap cleanup EXIT
+probe() {
+  docker exec "$container" wget -Y off -qO- http://127.0.0.1:8080/healthz | grep -qx OK &&
+  docker exec "$container" wget -Y off -qO- http://127.0.0.1:8080/ | grep -q APIForge
+}
+start() {
+  container=$(docker run -d "$image")
+  for i in {1..10}; do if probe; then return; fi; sleep 1; done
+  docker logs "$container"
+  exit 1
+}
+start
+cleanup
+container=$(docker run -d --entrypoint sleep "$image" 60)
+if probe 2>/dev/null; then exit 1; fi
+cleanup
+start
+echo 'Restored healthy static service after failed candidate'

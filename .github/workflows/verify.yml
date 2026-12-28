@@ -19,3 +19,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: ./dev --check
+      - run: helm lint deploy/helm && helm template verify deploy/helm >/dev/null
+      - run: deploy/restore-test
+      - run: deploy/build && deploy/rollback-test

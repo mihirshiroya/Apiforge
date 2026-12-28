@@ -1,0 +1,8 @@
+repository: apiforge
+tag: local
+pullPolicy: IfNotPresent
+services:
+  control-plane: 8080
+  gateway: 8081
+  usage-worker: 8082
+  web: 8080

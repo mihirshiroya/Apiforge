@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 scanner=aquasec/trivy:0.69.3
 args=(--rm -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro -v apiforge-trivy:/root/.cache/trivy)
-check=(--db-repository ghcr.io/aquasecurity/trivy-db:2 --scanners vuln --no-progress --severity CRITICAL --exit-code 1)
+check=(--java-db-repository ghcr.io/aquasecurity/trivy-java-db:1 --db-repository ghcr.io/aquasecurity/trivy-db:2 --scanners vuln --no-progress --severity CRITICAL --exit-code 1)
 docker run "${args[@]}" -v "$PWD:/src:ro" "$scanner" fs "${check[@]}" /src
 for image in "$@"; do
   file=$(mktemp)

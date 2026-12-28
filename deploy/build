@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for service in control-plane usage-worker gateway web; do
+  file=deploy/Service.Dockerfile
+  if [[ $service == web ]]; then file=deploy/Web.Dockerfile; fi
+  docker build --build-arg SERVICE="$service" -t "${REPOSITORY:-apiforge}/$service:${TAG:-local}" -f "$file" .
+done

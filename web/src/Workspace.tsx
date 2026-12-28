@@ -11,7 +11,9 @@ const roles = ["DEVELOPER", "PUBLISHER", "ANALYST", "OWNER"];
 type Team = { tenant_id: string; name: string; role: string };
 type Member = { email: string; subject: string; role: string };
 const auth = new Keycloak({
-  url: "http://127.0.0.1:8180",
+  url: import.meta.env.DEV
+    ? "http://127.0.0.1:8180"
+    : location.origin + "/auth",
   realm: "forge",
   clientId: "portal",
 });
