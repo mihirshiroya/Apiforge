@@ -85,6 +85,9 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
               response.status +
                 " " +
                 (response.headers.get("X-Request-ID") ?? "") +
+                (response.headers.get("X-Forge-Cache")
+                  ? " · Cache " + response.headers.get("X-Forge-Cache")
+                  : "") +
                 " " +
                 (await response.text()).slice(0, 20000),
             );

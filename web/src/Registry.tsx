@@ -358,6 +358,7 @@ function PolicyEditor({
             origin: data.get("origin"),
             canary: data.get("canary"),
             weight: Number(data.get("weight")),
+            cacheSeconds: Number(data.get("cacheSeconds")),
             allow: ips("allow"),
             deny: ips("deny"),
             timeoutMs: Number(data.get("timeoutMs")),
@@ -417,6 +418,17 @@ function PolicyEditor({
             max="100"
             required
             defaultValue={policy.weight ?? 0}
+          />
+        </label>
+        <label>
+          Cache public JSON GETs (seconds, 0 disables)
+          <input
+            name="cacheSeconds"
+            type="number"
+            min="0"
+            max="300"
+            required
+            defaultValue={policy.cacheSeconds ?? 0}
           />
         </label>
         <label>

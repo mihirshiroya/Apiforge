@@ -11,7 +11,13 @@ The first launch added JWT and weighted routing. This increment follows the next
 
 ## Delivery
 
-- [ ] 15. Per-version GET caching, bounded freshness, bypass, invalidation and hit diagnostics.
+- [x] 15. Per-version GET caching, bounded freshness, bypass, invalidation and hit diagnostics.
 - [ ] 16. Declarative gateway policies with JSON export, validation, change preview and guarded apply.
 - [ ] 17. Sandbox responses from OpenAPI examples, scenario selection and error simulation.
 - [ ] 18. Portable Postman collections, reusable URL parameters and interactive query parameters.
+
+## Response caching
+
+Set FORGE_CACHE_ENABLED=true on gateways (enabled in ./dev). In Gateway policy set a TTL of 1–300 seconds. Zero disables caching. Use only on read-heavy routes that tolerate stale reads across replicas. Each node has a 16 MiB weighted budget. A write invalidates its local version entries. Saving a policy changes the revision across replicas on refresh.
+
+Only 200 JSON GET responses of known length up to 64 KiB with **Cache-Control: public, max-age=N** are eligible. The effective lifetime is capped by the remaining upstream freshness. Requests with cookies, conditionals, range or cache directives bypass storage and lookup. Canary and deprecated versions skip caching. Hits are scoped to the tenant, version, revision, key, URL and request header variant. Hits consume quota and count as billable successes. Inspect X-Forge-Cache or the console for HIT, MISS or BYPASS. MISS includes responses that were ultimately ineligible for storage.

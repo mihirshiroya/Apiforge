@@ -10,9 +10,11 @@ public record Policy(
     List<String> allow,
     List<String> deny,
     String canary,
-    Integer weight) {
+    Integer weight,
+    Integer cacheSeconds) {
   public Policy {
     if (weight == null) weight = 0;
+    if (cacheSeconds == null) cacheSeconds = 0;
   }
 
   public Policy(
@@ -22,7 +24,7 @@ public record Policy(
       String origin,
       List<String> allow,
       List<String> deny) {
-    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0);
+    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0, 0);
   }
 
   private boolean validCanary() {
@@ -39,7 +41,9 @@ public record Policy(
   public static final Policy DEFAULT = new Policy(5000, 1048576, 32, "", List.of(), List.of());
 
   public boolean valid() {
-    return validCanary()
+    return cacheSeconds >= 0
+        && cacheSeconds <= 300
+        && validCanary()
         && timeoutMs >= 100
         && timeoutMs <= 30000
         && maxBytes > 0

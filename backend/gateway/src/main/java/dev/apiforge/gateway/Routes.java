@@ -75,6 +75,8 @@ public class Routes implements RouteDefinitionRepository {
               s.tenant().toString(),
               "version",
               s.id().toString(),
+              "deprecated",
+              s.deprecated() != null,
               "revision",
               s.revision()));
       route.setPredicates(

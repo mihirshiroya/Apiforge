@@ -74,7 +74,8 @@ class Events implements GlobalFilter, Ordered {
                           : resp.getStatusCode() == null ? 200 : resp.getStatusCode().value();
               Grant grant = exchange.getAttribute("grant");
               boolean billable =
-                  Boolean.TRUE.equals(exchange.getAttribute("forwarded"))
+                  (Boolean.TRUE.equals(exchange.getAttribute("forwarded"))
+                          || Boolean.TRUE.equals(exchange.getAttribute("cacheHit")))
                       && status >= 200
                       && status < 500
                       && status != 429;

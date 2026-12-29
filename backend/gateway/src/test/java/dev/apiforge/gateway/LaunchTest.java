@@ -61,7 +61,7 @@ class LaunchTest {
   }
 
   Policy policy(String uri, int weight) {
-    return new Policy(500, 100, 10, "", List.of(), List.of(), uri, weight);
+    return new Policy(500, 100, 10, "", List.of(), List.of(), uri, weight, 0);
   }
 
   @Test
