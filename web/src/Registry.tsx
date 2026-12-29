@@ -1,7 +1,10 @@
+import { PolicyFile } from "./PolicyFile";
 import { useEffect, useState } from "react";
 import type { request } from "./Workspace";
 type Api = { name: string; id: string };
 type Version = {
+  revision: number;
+  configurable: boolean;
   policy?: string;
   id: string;
   state: string;
@@ -160,6 +163,7 @@ export function Registry({
                 </p>
                 {v.state !== "RETIRED" && (
                   <PolicyEditor
+                    key={v.revision}
                     version={v}
                     save={(data) =>
                       run(async () => {
@@ -171,6 +175,14 @@ export function Registry({
                         setVersions(await send(path));
                       })
                     }
+                  />
+                )}
+                {v.configurable && v.state !== "RETIRED" && (
+                  <PolicyFile
+                    key={"config-" + v.revision}
+                    url={base + "/versions/" + v.id + "/configuration"}
+                    send={send}
+                    refresh={async () => setVersions(await send(path))}
                   />
                 )}
                 {v.state === "PUBLISHED" && (

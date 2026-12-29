@@ -18,6 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api/v1/tenants/{tenant}")
 @Transactional
 public class Registry {
+  @org.springframework.beans.factory.annotation.Value("${forge.config.enabled:false}")
+  boolean configEnabled;
+
   private final Identity identity;
   private final JdbcClient db;
   private final JsonMapper json;
@@ -108,8 +111,8 @@ public class Registry {
   public List<Map<String, Object>> versions(@PathVariable UUID tenant, @PathVariable UUID api) {
     publisher(tenant);
     return db.sql(
-            "select id,major,state,upstream,operations::text,policy::text from forge.versions where api_id=? order by major desc")
-        .param(api)
+            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable from forge.versions where api_id=? order by major desc")
+        .params(configEnabled, api)
         .query()
         .listOfRows();
   }

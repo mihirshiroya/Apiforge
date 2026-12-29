@@ -12,7 +12,7 @@ The first launch added JWT and weighted routing. This increment follows the next
 ## Delivery
 
 - [x] 15. Per-version GET caching, bounded freshness, bypass, invalidation and hit diagnostics.
-- [ ] 16. Declarative gateway policies with JSON export, validation, change preview and guarded apply.
+- [x] 16. Declarative gateway policies with JSON export, validation, change preview and guarded apply.
 - [ ] 17. Sandbox responses from OpenAPI examples, scenario selection and error simulation.
 - [ ] 18. Portable Postman collections, reusable URL parameters and interactive query parameters.
 
@@ -21,3 +21,9 @@ The first launch added JWT and weighted routing. This increment follows the next
 Set FORGE_CACHE_ENABLED=true on gateways (enabled in ./dev). In Gateway policy set a TTL of 1–300 seconds. Zero disables caching. Use only on read-heavy routes that tolerate stale reads across replicas. Each node has a 16 MiB weighted budget. A write invalidates its local version entries. Saving a policy changes the revision across replicas on refresh.
 
 Only 200 JSON GET responses of known length up to 64 KiB with **Cache-Control: public, max-age=N** are eligible. The effective lifetime is capped by the remaining upstream freshness. Requests with cookies, conditionals, range or cache directives bypass storage and lookup. Canary and deprecated versions skip caching. Hits are scoped to the tenant, version, revision, key, URL and request header variant. Hits consume quota and count as billable successes. Inspect X-Forge-Cache or the console for HIT, MISS or BYPASS. MISS includes responses that were ultimately ineligible for storage.
+
+## Policy documents
+
+Enable FORGE_CONFIG_ENABLED=true in the control plane (included in ./dev). Open an active API version, expand Import or export policy and load the current configuration. Download JSON for version control, edit the policy fields and preview before applying. The version identifier and revision prevent applying a document to the wrong resource or overwriting a newer configuration.
+
+For automation, use the control-plane bearer token with GET /api/v1/tenants/{tenant}/versions/{version}/configuration. POST the edited document to the same path with /preview appended. PUT to the original path to apply it. Both return the field changes. A stale revision returns 409. No-op applies skip audit and deployment. The document covers one gateway policy, excluding credentials, plans and the API specification.

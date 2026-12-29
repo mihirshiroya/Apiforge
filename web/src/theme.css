@@ -109,3 +109,30 @@ summary {
 pre {
   overflow: auto;
 }
+.policy-document fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: none;
+  padding: 16px 0;
+}
+.policy-document textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  background: #0c121b;
+  color: #eef4ff;
+  border: 1px solid #394c61;
+  border-radius: 8px;
+  padding: 12px;
+}
+.policy-document a {
+  text-decoration: underline;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+article > div {
+  min-width: 0;
+}

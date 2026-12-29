@@ -65,6 +65,7 @@ class IsolationTest {
           new SpringApplicationBuilder(Application.class, Fixtures.class)
               .run(
                   "--server.port=0",
+                  "--forge.config.enabled=true",
                   "--forge.payment-key=" + dev.apiforge.common.Grant.secret(),
                   "--spring.data.redis.port=" + redis.getMappedPort(6379),
                   "--forge.pepper=" + dev.apiforge.common.Grant.secret(),
@@ -148,6 +149,19 @@ class IsolationTest {
         call(200, "sam", "POST", a + path + "/publish", "");
         String published = call(200, "sam", "GET", a + versions, "");
         assertTrue(published.contains("PUBLISHED") && published.contains("GET /pets"));
+        String config = a + path + "/configuration";
+        String original = call(200, "sam", "GET", config, "");
+        String desired = original.replace("\"timeoutMs\":5000", "\"timeoutMs\":2400");
+        call(404, "bob", "GET", config, "");
+        call(404, "bob", "PUT", b + path + "/configuration", desired);
+        call(400, "sam", "PUT", config, original.replace("5000", "60000"));
+        call(400, "sam", "PUT", config, original.replace("timeoutMs", "typo"));
+        assertTrue(call(200, "sam", "POST", config + "/preview", desired).contains("timeoutMs"));
+        assertEquals(original, call(200, "sam", "GET", config, ""));
+        call(200, "sam", "PUT", config, desired);
+        assertTrue(call(200, "sam", "GET", config, "").contains("2400"));
+        call(409, "sam", "PUT", config, desired);
+        assertEquals("[]", call(200, "sam", "PUT", config, call(200, "sam", "GET", config, "")));
         String plan =
             call(
                     200,
