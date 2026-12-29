@@ -59,47 +59,57 @@ class Events implements GlobalFilter, Ordered {
     long start = System.nanoTime();
     return chain
         .filter(exchange)
-        .doOnEach(
-            signal -> {
-              if (!signal.isOnComplete() && !signal.isOnError()) return;
-              Route route = exchange.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
-              var meta = route.getMetadata();
-              var req = exchange.getRequest();
-              var resp = exchange.getResponse();
-              int status =
-                  signal.getThrowable() instanceof ResponseStatusException e
-                      ? e.getStatusCode().value()
-                      : signal.isOnError()
-                          ? 502
-                          : resp.getStatusCode() == null ? 200 : resp.getStatusCode().value();
-              Grant grant = exchange.getAttribute("grant");
-              boolean billable =
-                  (Boolean.TRUE.equals(exchange.getAttribute("forwarded"))
-                          || Boolean.TRUE.equals(exchange.getAttribute("cacheHit")))
-                      && status >= 200
-                      && status < 500
-                      && status != 429;
-              AiUsage.Counts usage =
-                  exchange.getAttributeOrDefault("aiUsage", new AiUsage.Counts(0, 0, "off"));
-              if (!pending.offer(
-                  new RequestEvent(
-                      UUID.randomUUID(),
-                      req.getHeaders().getFirst("X-Request-ID"),
-                      System.currentTimeMillis(),
-                      UUID.fromString(meta.get("tenant").toString()),
-                      UUID.fromString(meta.get("version").toString()),
-                      grant == null ? null : grant.subscription(),
-                      exchange.getAttribute("keyId"),
-                      req.getMethod().name(),
-                      meta.get("path").toString(),
-                      status,
-                      (System.nanoTime() - start) / 1000000,
-                      req.getHeaders().getContentLength(),
-                      resp.getHeaders().getContentLength(),
-                      billable,
-                      usage.input(),
-                      usage.output(),
-                      usage.status()))) dropped.increment();
+        .doOnSuccess(ignored -> record(exchange, start, null))
+        .doOnError(error -> record(exchange, start, error))
+        .doOnCancel(
+            () -> {
+              if (exchange.getAttribute("stream") != null && exchange.getResponse().isCommitted())
+                record(exchange, start, null);
             });
+  }
+
+  private void record(ServerWebExchange exchange, long start, Throwable error) {
+    Route route = exchange.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
+    var meta = route.getMetadata();
+    var req = exchange.getRequest();
+    var resp = exchange.getResponse();
+    int status =
+        resp.isCommitted()
+                && "socket".equals(exchange.getAttribute("stream"))
+                && resp.getStatusCode() == null
+            ? 101
+            : error instanceof ResponseStatusException e
+                ? e.getStatusCode().value()
+                : error != null && !resp.isCommitted()
+                    ? 502
+                    : resp.getStatusCode() == null ? 200 : resp.getStatusCode().value();
+    Grant grant = exchange.getAttribute("grant");
+    boolean billable =
+        (Boolean.TRUE.equals(exchange.getAttribute("forwarded"))
+                || Boolean.TRUE.equals(exchange.getAttribute("cacheHit")))
+            && (status == 101 || status >= 200)
+            && status < 500
+            && status != 429;
+    AiUsage.Counts usage =
+        exchange.getAttributeOrDefault("aiUsage", new AiUsage.Counts(0, 0, "off"));
+    if (!pending.offer(
+        new RequestEvent(
+            UUID.randomUUID(),
+            req.getHeaders().getFirst("X-Request-ID"),
+            System.currentTimeMillis(),
+            UUID.fromString(meta.get("tenant").toString()),
+            UUID.fromString(meta.get("version").toString()),
+            grant == null ? null : grant.subscription(),
+            exchange.getAttribute("keyId"),
+            req.getMethod().name(),
+            meta.get("path").toString(),
+            status,
+            (System.nanoTime() - start) / 1000000,
+            req.getHeaders().getContentLength(),
+            resp.getHeaders().getContentLength(),
+            billable,
+            usage.input(),
+            usage.output(),
+            usage.status()))) dropped.increment();
   }
 }

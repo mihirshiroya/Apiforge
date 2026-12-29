@@ -47,10 +47,12 @@ with sync_playwright() as p:
     policy = json.loads(editor.input_value())
     policy["policy"]["cacheSeconds"] = 60
     policy["policy"]["ai"] = True
+    policy["policy"]["streamSeconds"] = 120
     editor.fill(json.dumps(policy))
     button("Preview changes").click()
     button("Apply reviewed policy").click()
     expect(page.locator('[name="cacheSeconds"]')).to_have_value("60")
+    expect(page.locator('[name="streamSeconds"]')).to_have_value("120")
     for attempt in range(20):
         button("Check deployment").click()
         if page.get_by_text(re.compile("Gateway ID .*:2:CLOSED")).count():
@@ -65,6 +67,9 @@ with sync_playwright() as p:
     key = page.locator("dialog code").inner_text()
     button("Dismiss").click()
     page.get_by_text("Documentation and console", exact=True).click()
+    page.get_by_text("Streaming clients", exact=True).click()
+    expect(page.get_by_label("Receive server-sent events")).to_be_visible()
+    expect(page.get_by_text("from websockets.sync.client", exact=False)).to_be_visible()
     def send(scenario, status):
         if scenario:
             page.get_by_label("Sandbox response").select_option(scenario)

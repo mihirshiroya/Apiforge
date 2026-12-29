@@ -80,7 +80,7 @@ public class PolicyDocuments {
             && live.format.equals(next.format)
             && id.equals(next.version)
             && next.policy != null
-            && next.policy.valid()
+            && registry.supported(next.policy)
             && desired.equals(json.valueToTree(next)));
     if (!live.revision.equals(next.revision)) throw new ResponseStatusException(CONFLICT);
     JsonNode before = json.valueToTree(live.policy);

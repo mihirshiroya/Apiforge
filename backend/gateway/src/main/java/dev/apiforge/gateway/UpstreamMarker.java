@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
 @Component
 class UpstreamMarker implements GlobalFilter, Ordered {
   public int getOrder() {
-    return Integer.MAX_VALUE - 1;
+    return Integer.MAX_VALUE - 2;
   }
 
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

@@ -21,6 +21,15 @@ public class Registry {
   @org.springframework.beans.factory.annotation.Value("${forge.ai.enabled:false}")
   boolean aiEnabled;
 
+  @org.springframework.beans.factory.annotation.Value("${forge.streams.enabled:false}")
+  boolean streamsEnabled;
+
+  boolean supported(dev.apiforge.common.Policy policy) {
+    return policy.valid()
+        && (!policy.ai() || aiEnabled)
+        && (policy.streamSeconds() == 0 || streamsEnabled);
+  }
+
   @org.springframework.beans.factory.annotation.Value("${forge.config.enabled:false}")
   boolean configEnabled;
 
@@ -114,8 +123,8 @@ public class Registry {
   public List<Map<String, Object>> versions(@PathVariable UUID tenant, @PathVariable UUID api) {
     publisher(tenant);
     return db.sql(
-            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable,? as ai_enabled from forge.versions where api_id=? order by major desc")
-        .params(configEnabled, aiEnabled, api)
+            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable,? as ai_enabled, ? as streams_enabled from forge.versions where api_id=? order by major desc")
+        .params(configEnabled, aiEnabled, streamsEnabled, api)
         .query()
         .listOfRows();
   }
@@ -230,7 +239,7 @@ public class Registry {
       @PathVariable UUID id,
       @RequestBody dev.apiforge.common.Policy policy) {
     publisher(tenant);
-    check(policy.valid() && (!policy.ai() || aiEnabled));
+    check(supported(policy));
     String previous =
         db.sql(
                 "select coalesce(policy::text,'{}') from forge.versions where id=? and state!='RETIRED' for update")

@@ -88,6 +88,7 @@ class ResponseCache implements GlobalFilter, Ordered {
   }
 
   public Mono<Void> filter(ServerWebExchange ex, GatewayFilterChain chain) {
+    if (ex.getAttribute("stream") != null) return chain.filter(ex);
     Route route = ex.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
     var m = route.getMetadata();
     Policy policy = (Policy) m.get("policy");

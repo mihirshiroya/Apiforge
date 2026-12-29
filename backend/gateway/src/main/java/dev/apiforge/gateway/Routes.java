@@ -155,7 +155,13 @@ public class Routes implements RouteDefinitionRepository {
       if (!policy.origin().isBlank()) c.addAllowedOrigin(policy.origin());
       c.addAllowedMethod(verb);
       c.setAllowedHeaders(
-          List.of("X-API-Key", "Authorization", "X-Forge-Example", "Content-Type", "Accept"));
+          List.of(
+              "X-API-Key",
+              "Authorization",
+              "X-Forge-Example",
+              "Content-Type",
+              "Accept",
+              "Last-Event-ID"));
       return c;
     }
     return null;

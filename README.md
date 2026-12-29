@@ -109,3 +109,5 @@ Run ./dev and register with a verified email. In Workspace choose Create demo wo
 The CI suite covers tenant separation, replay-safe metering, invoicing and the local gateway fault sequence in separate tests. The follow-up releases add caching, declarative policies and OpenAPI sandbox examples. The advanced releases add AI token pricing, tenant SSO and per-key traffic investigations. See [feature flags and examples](FEATURES.md#advanced-releases-after-step-18).
 
 See the [feature checklist and research](FEATURES.md) for the next gateway and portal workflows.
+
+The [advanced gateway checklist](FEATURES.md#advanced-gateway-checklist) covers operator flags, publisher settings and clients. For the full local suite, install Python dependencies with `python3 -m pip install playwright==1.56.0 websockets==16.0` and run `FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check` with Chrome or Chromium available. Protocol tests use Redis database 14 and a separate loopback-only test gateway. The production jar excludes the test transport.

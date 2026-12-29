@@ -6,6 +6,7 @@ type Version = {
   revision: number;
   configurable: boolean;
   ai_enabled: boolean;
+  streams_enabled: boolean;
   policy?: string;
   id: string;
   state: string;
@@ -381,6 +382,9 @@ function PolicyEditor({
             canary: data.get("canary"),
             weight: Number(data.get("weight")),
             ai: version.ai_enabled ? data.has("ai") : Boolean(policy.ai),
+            streamSeconds: Number(
+              data.get("streamSeconds") ?? policy.streamSeconds ?? 0,
+            ),
             cacheSeconds: Number(data.get("cacheSeconds")),
             allow: ips("allow"),
             deny: ips("deny"),
@@ -444,6 +448,23 @@ function PolicyEditor({
           />
         </label>
         <label>
+          {version.streams_enabled && (
+            <label>
+              WebSocket and SSE lifetime (seconds)
+              <input
+                name="streamSeconds"
+                type="number"
+                min="0"
+                max="86400"
+                defaultValue={policy.streamSeconds ?? 0}
+              />
+              <small>
+                Zero disables streams. Use a GET operation with a WebSocket
+                upgrade or Accept: text/event-stream. Send credentials in
+                headers. One request per connection.
+              </small>
+            </label>
+          )}
           {version.ai_enabled && (
             <>
               <input name="ai" type="checkbox" defaultChecked={policy.ai} />{" "}

@@ -82,7 +82,7 @@ GET /api/v1/tenants/{tenant}/analytics/anomalies?minimum=50&factor=3 returns up 
 
 These release numbers continue the PRD's GW-09 and ADV-06 requirements. Each capability needs an operator switch, publisher controls, deployment through existing version policies and a live gateway test.
 
-- [ ] 22. Proxy authenticated WebSocket upgrades and incremental SSE with bounded lifetimes and resume headers.
+- [x] 22. Proxy authenticated WebSocket upgrades and incremental SSE with bounded lifetimes and resume headers.
 - [ ] 23. Route native gRPC over HTTP/2, preserve binary messages, metadata and final RPC status.
 - [ ] 24. Load trusted custom gateway filters, validate ordered selections and enforce them before forwarding.
 
@@ -91,3 +91,11 @@ These release numbers continue the PRD's GW-09 and ADV-06 requirements. Each cap
 - Spring Cloud Gateway's [WebsocketRoutingFilter](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/WebsocketRoutingFilter.java) upgrades HTTP routes and relays frames. Its [NettyWriteResponseFilter](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/NettyWriteResponseFilter.java) flushes streaming responses. Preserve these paths and bypass response caching.
 - The [gRPC HTTP/2 protocol](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md) specifies canonical POST paths, length-prefixed messages and status in trailers, including responses with only headers. Preserve the method path and carry API version selection separately.
 - Spring's [GlobalFilter contract](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/GlobalFilter.java) supports ordered reactive interception. Separate installation of trusted code by operators from selection of approved filters by publishers.
+
+### 22. WebSocket and SSE
+
+Set FORGE_STREAMS_ENABLED=true on the gateway and control plane (included in ./dev). Publish a GET operation with the normal HTTP or HTTPS upstream. Set streamSeconds in Gateway policy to 1–86400 seconds. Zero disables upgrades and event streams. A connection takes one quota unit and holds a concurrency slot until disconnect or expiry. Stream requests bypass caching, retries and JSON usage parsing.
+
+Use a live key in X-API-Key. The console provides a WebSocket client example and a stoppable SSE reader with Last-Event-ID support. Use a WebSocket client with custom header support. Keep keys out of URLs. Use TLS in production and configure the ingress to forward WebSocket upgrades, disable buffering and allow the desired connection lifetime. Use the gateway endpoint directly for WebSockets.
+
+For a local SSE route, run `curl -N -H "Host: $TENANT.localhost" -H "X-API-Key: $KEY" -H "Accept: text/event-stream" http://127.0.0.1:8081/feed/v1/events`. Reconnect with the last received ID if the provider supports replay.

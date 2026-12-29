@@ -1,5 +1,5 @@
 import { collection, queryString } from "./Requests";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 type Docs = {
   slug: string;
   major: number;
@@ -16,6 +16,9 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
   const [rows, setRows] = useState<number[]>([]);
   const [next, setNext] = useState(1);
   const [result, show] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const [streaming, setStreaming] = useState(false);
+  useEffect(() => () => active.current?.abort(), []);
   const prefix = "/" + api.slug + "/v" + api.major;
   const baseUrl =
     (import.meta.env.DEV
@@ -63,6 +66,7 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
         aria-label="Operation"
         value={op}
         onChange={(e) => {
+          active.current?.abort();
           choose(e.target.value);
           setRows([]);
           show("");
@@ -104,12 +108,23 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
             return;
           e.currentTarget.reset();
           setRows([]);
+          active.current?.abort();
+          const controller = new AbortController();
+          active.current = controller;
+          const events = data.has("events");
+          setStreaming(events);
+          show(events ? "Connecting…" : "");
           try {
             const response = await fetch(
               "/try/" + tenant + prefix + concrete + queryString(data),
               {
                 method,
+                signal: controller.signal,
                 headers: {
+                  ...(events ? { Accept: "text/event-stream" } : {}),
+                  ...(events && data.get("resume")
+                    ? { "Last-Event-ID": String(data.get("resume")) }
+                    : {}),
                   ...(data.get("example")
                     ? { "X-Forge-Example": String(data.get("example")) }
                     : {}),
@@ -125,6 +140,26 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
                   : String(data.get("body") ?? ""),
               },
             );
+            if (
+              events &&
+              response.ok &&
+              response.body &&
+              response.headers
+                .get("Content-Type")
+                ?.startsWith("text/event-stream")
+            ) {
+              show("");
+              const reader = response.body
+                .pipeThrough(new TextDecoderStream())
+                .getReader();
+              while (!controller.signal.aborted) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (!controller.signal.aborted)
+                  show((previous) => (previous + value).slice(-20000));
+              }
+              return;
+            }
             show(
               response.status +
                 " " +
@@ -136,7 +171,9 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
                 (await response.text()).slice(0, 20000),
             );
           } catch {
-            show("Request failed");
+            if (!controller.signal.aborted) show("Request failed");
+          } finally {
+            if (active.current === controller) setStreaming(false);
           }
         }}
       >
@@ -209,7 +246,36 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
         {!["GET", "HEAD"].includes(method) && (
           <textarea name="body" placeholder="JSON body" />
         )}
-        <button>Send request</button>
+        {method === "GET" && (
+          <details>
+            <summary>Streaming clients</summary>
+            <label>
+              <input type="checkbox" name="events" /> Receive server-sent events
+            </label>
+            <input
+              name="resume"
+              placeholder="Last event ID (optional)"
+              maxLength={256}
+            />
+            <p>
+              The console keeps the last 20,000 characters. For WebSocket
+              operations use a client that supports authentication headers, such
+              as Python websockets.
+            </p>
+            <pre>
+              {"from websockets.sync.client import connect\nwith connect(" +
+                JSON.stringify(url.replace(/^http/, "ws")) +
+                ', additional_headers={"X-API-Key": key}) as ws:\n    print(ws.recv())'}
+            </pre>
+          </details>
+        )}
+        {streaming ? (
+          <button type="button" onClick={() => active.current?.abort()}>
+            Stop stream
+          </button>
+        ) : (
+          <button>Send request</button>
+        )}
       </form>
       <pre>{result}</pre>
     </details>

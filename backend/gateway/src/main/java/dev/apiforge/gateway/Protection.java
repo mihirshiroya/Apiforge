@@ -80,9 +80,12 @@ class Protection implements GlobalFilter, Ordered {
   }
 
   Mono<Void> protect(String id, Policy p, Mono<Void> call) {
+    return guarded(id, p, call.timeout(Duration.ofMillis(p.timeoutMs())));
+  }
+
+  Mono<Void> guarded(String id, Policy p, Mono<Void> call) {
     var guard = guard(id, p.concurrency());
-    return call.timeout(Duration.ofMillis(p.timeoutMs()))
-        .transformDeferred(CircuitBreakerOperator.of(guard.breaker))
+    return call.transformDeferred(CircuitBreakerOperator.of(guard.breaker))
         .transformDeferred(BulkheadOperator.of(guard.bulkhead))
         .onErrorMap(TimeoutException.class, e -> new ResponseStatusException(GATEWAY_TIMEOUT))
         .onErrorMap(
@@ -153,6 +156,7 @@ class Protection implements GlobalFilter, Ordered {
                   };
               Mono<Void> call =
                   Mono.defer(() -> chain.filter(exchange.mutate().request(replay).build()));
+              if (exchange.getAttribute("stream") != null) return call;
               if (Set.of("GET", "HEAD", "OPTIONS").contains(req.getMethod().name()))
                 call =
                     call.retryWhen(
@@ -167,6 +171,11 @@ class Protection implements GlobalFilter, Ordered {
                   call.then(
                       Mono.defer(
                           () -> {
+                            var type = exchange.getResponse().getHeaders().getContentType();
+                            if (type != null
+                                && org.springframework.http.MediaType.TEXT_EVENT_STREAM
+                                    .equalsTypeAndSubtype(type))
+                              return Mono.error(new ResponseStatusException(NOT_ACCEPTABLE));
                             var status = exchange.getResponse().getStatusCode();
                             return status != null && status.is5xxServerError()
                                 ? Mono.error(new ResponseStatusException(status))
