@@ -79,6 +79,8 @@ class Events implements GlobalFilter, Ordered {
                       && status >= 200
                       && status < 500
                       && status != 429;
+              AiUsage.Counts usage =
+                  exchange.getAttributeOrDefault("aiUsage", new AiUsage.Counts(0, 0, "off"));
               if (!pending.offer(
                   new RequestEvent(
                       UUID.randomUUID(),
@@ -94,7 +96,10 @@ class Events implements GlobalFilter, Ordered {
                       (System.nanoTime() - start) / 1000000,
                       req.getHeaders().getContentLength(),
                       resp.getHeaders().getContentLength(),
-                      billable))) dropped.increment();
+                      billable,
+                      usage.input(),
+                      usage.output(),
+                      usage.status()))) dropped.increment();
             });
   }
 }

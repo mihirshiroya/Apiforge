@@ -48,6 +48,16 @@ class Reports {
     return json.readTree(data).get("data");
   }
 
+  @GetMapping("/analytics/tokens")
+  public Object tokens(@PathVariable UUID tenant) {
+    return query(
+        tenant,
+        "version_id,count() AS calls,sum(input_tokens) AS inputs,sum(output_tokens) AS outputs,countIf(token_status='unavailable') AS missing",
+        "request_events",
+        "AND at>=now()-INTERVAL 30 DAY AND token_status!='off' GROUP BY version_id ORDER BY inputs+outputs DESC LIMIT 100",
+        new HashMap<>());
+  }
+
   @GetMapping("/logs")
   public Object logs(
       @PathVariable UUID tenant,

@@ -33,6 +33,9 @@ class Ingestion {
  ORDER BY (tenant_id,ts,event_id) TTL at + INTERVAL 90 DAY
  """,
         Map.of());
+    store.execute(
+        "ALTER TABLE request_events ADD COLUMN IF NOT EXISTS input_tokens UInt64 DEFAULT 0, ADD COLUMN IF NOT EXISTS output_tokens UInt64 DEFAULT 0, ADD COLUMN IF NOT EXISTS token_status LowCardinality(String) DEFAULT 'off'",
+        Map.of());
     try (var input = getClass().getResourceAsStream("/analytics.sql")) {
       String ddl = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
       for (String unit : List.of("Minute", "Hour"))

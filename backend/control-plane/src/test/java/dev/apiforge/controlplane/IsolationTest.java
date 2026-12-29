@@ -207,7 +207,8 @@ class IsolationTest {
                     .param(a.substring(1))
                     .query()
                     .singleRow();
-                meter.record(UUID.fromString(sub), System.currentTimeMillis() / 3600000, 42);
+                meter.record(
+                    UUID.fromString(sub), System.currentTimeMillis() / 3600000, 42, 1200, 300);
                 meter.close(future);
               });
         var docs =
@@ -215,6 +216,8 @@ class IsolationTest {
                 .readTree(call(200, "alice", "GET", a + "/invoices", ""));
         assertEquals(1, docs.size());
         assertEquals(42, docs.get(0).get("calls").asInt());
+        assertEquals(1200, docs.get(0).get("input_tokens").asInt());
+        assertEquals(300, docs.get(0).get("output_tokens").asInt());
         String invoice = a + "/invoices/" + docs.get(0).get("id").asString();
         assertTrue(call(200, "alice", "GET", invoice + "/pdf", "").startsWith("%PDF"));
         call(404, "bob", "GET", invoice + "/pdf", "");

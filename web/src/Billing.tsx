@@ -8,6 +8,8 @@ type Invoice = {
   paid: number;
   mine: boolean;
   calls: number;
+  input_tokens: number;
+  output_tokens: number;
 };
 export function Billing({
   base,
@@ -48,7 +50,8 @@ export function Billing({
       {!rows.length && <p>No invoices issued.</p>}
       {rows.map((i) => (
         <article key={i.id}>
-          {i.period} · {i.calls} calls · USD {i.total} · Due {i.due}
+          {i.period} · {i.calls} calls · {i.input_tokens} input tokens ·{" "}
+          {i.output_tokens} output tokens · USD {i.total} · Due {i.due}
           <button onClick={() => refresh(i.id, "pdf")}>PDF</button>
           {i.mine && i.due > 0 && (
             <button
@@ -66,6 +69,7 @@ export function Billing({
 }
 export function Estimate({ pricing }: { pricing: string }) {
   const [n, set] = useState(1000);
+  const [output, setOutput] = useState(500);
   const {
     model,
     monthly = 0,
@@ -75,6 +79,7 @@ export function Estimate({ pricing }: { pricing: string }) {
   } = JSON.parse(pricing);
   const amount: Record<string, number> = {
     FREE: 0,
+    TOKENS: (n * unit + output * additional) / 1000,
     FLAT: monthly,
     PER_REQUEST: n * unit,
     TIERED:
@@ -90,7 +95,22 @@ export function Estimate({ pricing }: { pricing: string }) {
         value={n}
         onChange={(e) => set(+e.target.value)}
       />{" "}
-      calls per month · USD {(amount[model] ?? 0).toFixed(2)}
+      {model === "TOKENS" ? (
+        <>
+          input tokens{" "}
+          <input
+            aria-label="Output tokens"
+            type="number"
+            min={0}
+            value={output}
+            onChange={(e) => setOutput(+e.target.value)}
+          />{" "}
+          output tokens
+        </>
+      ) : (
+        "calls per month"
+      )}{" "}
+      · USD {(amount[model] ?? 0).toFixed(2)}
     </details>
   );
 }

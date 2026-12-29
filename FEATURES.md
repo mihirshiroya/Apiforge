@@ -46,7 +46,7 @@ Export Postman collection downloads a v2.1 JSON file for the gateway-compatible 
 
 The PRD ends numbered steps at 14. These three releases continue its priority order after the cache, configuration and sandbox work. WebSocket, gRPC and filter plugins remain separate future releases.
 
-- [ ] 19. ADV-05 AI gateway usage, per-key request evidence, token reporting and token-rated invoices.
+- [x] 19. ADV-05 AI gateway usage, per-key request evidence, token reporting and token-rated invoices.
 - [ ] 20. IAM-06 Tenant SSO through Keycloak identity brokering, owner setup and workspace sign-in enforcement.
 - [ ] 21. ANA-07 Per-key traffic anomaly detection with a historical baseline and scoped investigation.
 
@@ -55,3 +55,11 @@ The PRD ends numbered steps at 14. These three releases continue its priority or
 - OpenAI's [chat usage](https://github.com/openai/openai-python/blob/main/src/openai/types/completion_usage.py) and [Responses usage](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/response_usage.py) use different input and output names. Normalize the two top-level counters. Nested cached and reasoning counts are subsets.
 - [Keycloak JS](https://github.com/keycloak/keycloak-js/blob/main/lib/keycloak.js) sends an identity provider hint. [Keycloak's broker](https://github.com/keycloak/keycloak/blob/main/services/src/main/java/org/keycloak/services/resources/IdentityBrokerService.java) records the provider alias in the session. A hint guides sign-in. Enforce policy with a trusted claim in the verified access token.
 - [Prometheus range functions](https://github.com/prometheus/prometheus/blob/main/docs/querying/functions.md) describe population standard deviation over a time interval. Use comparable windows including zeroes, an absolute floor and a relative threshold to keep low-volume noise out of the investigation list.
+
+## 19. AI usage and pricing
+
+Set FORGE_AI_ENABLED=true on the control plane and gateway. Enable Meter AI response tokens in Gateway policy. Route an OpenAI-compatible API through a provider adapter, or supply FORGE_AI_VERSION (one API version UUID), FORGE_AI_ENDPOINT (exact final HTTPS URL) and FORGE_AI_TOKEN from gateway secrets. The gateway injects the bearer token only on a matching POST after routing. Keep provider credentials out of specifications and policy documents. Deploy the updated ingestion worker before enabling metering.
+
+The gateway inspects uncompressed, non-streaming successful JSON bodies up to 1 MiB in memory. Only counts and status enter telemetry. Missing, inconsistent, streaming and oversized usage is unavailable, never estimated. Cache hits record zero provider usage. Request quotas still apply. Review the last 30 days in AI token usage and inspect individual request IDs in Logs.
+
+For a TOKENS plan set unit to USD per thousand input tokens and additional to USD per thousand output tokens. The monthly total rounds once to cents. The ledger retains request counts and both token counts. A token plan prevents switching off the version policy. Keep the global feature flag enabled while selling token plans. Trust the provider's counts only on verified upstreams and reconcile unavailable usage before relying on invoices. Local examples use synthetic counts.

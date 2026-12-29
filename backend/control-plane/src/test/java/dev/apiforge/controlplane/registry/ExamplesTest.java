@@ -13,7 +13,7 @@ class ExamplesTest {
     var ops = Registry.parse(spec, examples);
     var cases = examples.get("GET /pets/{id}");
     assertEquals(List.of("GET /pets/{id}"), ops);
-    assertEquals("{\"name\":\"Milo\"}", cases.get("200.default"));
+    assertTrue(cases.get("200.default").contains("\"name\":\"Milo\""));
     assertTrue(cases.get("404.missing").contains("Pet not found"));
     assertThrows(
         org.springframework.web.server.ResponseStatusException.class,

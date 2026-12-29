@@ -46,6 +46,7 @@ with sync_playwright() as p:
     expect(editor).to_have_value(re.compile("cacheSeconds"))
     policy = json.loads(editor.input_value())
     policy["policy"]["cacheSeconds"] = 60
+    policy["policy"]["ai"] = True
     editor.fill(json.dumps(policy))
     button("Preview changes").click()
     button("Apply reviewed policy").click()
@@ -104,4 +105,12 @@ with sync_playwright() as p:
     time.sleep(1)
     result = page.request.get(url.replace(tenant + ".localhost", "127.0.0.1"), headers=headers)
     assert result.status == 404 and result.json()["message"] == "Pet not found"
+    page.get_by_text("AI token usage · last 30 days", exact=True).click()
+    for attempt in range(25):
+        button("Refresh token totals").click()
+        if page.get_by_text("16 input · 6 output tokens", exact=True).count():
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Expected two metered successes, excluding cache and 404s")
     browser.close()

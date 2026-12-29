@@ -16,6 +16,16 @@ public record RequestEvent(
     long latency_ms,
     long request_bytes,
     long response_bytes,
-    boolean billable) {
+    boolean billable,
+    Long input_tokens,
+    Long output_tokens,
+    String token_status) {
+  public RequestEvent {
+    if (input_tokens == null) input_tokens = 0L;
+    if (output_tokens == null) output_tokens = 0L;
+    if (token_status == null) token_status = "off";
+    if (input_tokens < 0 || output_tokens < 0) throw new IllegalArgumentException();
+  }
+
   public static final String TOPIC = "api.request.v1";
 }

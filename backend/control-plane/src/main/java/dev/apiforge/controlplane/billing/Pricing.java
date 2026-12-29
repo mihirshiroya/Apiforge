@@ -9,7 +9,8 @@ public record Pricing(
     FLAT,
     PER_REQUEST,
     TIERED,
-    INCLUDED
+    INCLUDED,
+    TOKENS
   }
 
   public Pricing {
@@ -29,12 +30,19 @@ public record Pricing(
   }
 
   public BigDecimal rate(long calls, long active, long duration) {
+    return rate(calls, active, duration, 0, 0);
+  }
+
+  public BigDecimal rate(long calls, long active, long duration, long input, long output) {
     var base =
         monthly
             .multiply(BigDecimal.valueOf(active))
             .divide(BigDecimal.valueOf(duration), MathContext.DECIMAL128);
     var extra = additional.multiply(BigDecimal.valueOf(Math.max(0, calls - threshold)));
     return (switch (model) {
+          case TOKENS ->
+              unit.multiply(BigDecimal.valueOf(input, 3))
+                  .add(additional.multiply(BigDecimal.valueOf(output, 3)));
           case FREE -> BigDecimal.ZERO;
           case FLAT -> base;
           case PER_REQUEST -> unit.multiply(BigDecimal.valueOf(calls));

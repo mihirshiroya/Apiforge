@@ -5,6 +5,7 @@ type Api = { name: string; id: string };
 type Version = {
   revision: number;
   configurable: boolean;
+  ai_enabled: boolean;
   policy?: string;
   id: string;
   state: string;
@@ -214,6 +215,12 @@ export function Registry({
                     }}
                   >
                     <input name="name" defaultValue="Free" required />
+                    {v.ai_enabled && JSON.parse(v.policy ?? "{}").ai && (
+                      <p>
+                        TOKENS uses unit for 1,000 input tokens and additional
+                        for 1,000 output tokens in USD.
+                      </p>
+                    )}
                     <select name="model">
                       {[
                         "FREE",
@@ -221,6 +228,9 @@ export function Registry({
                         "PER_REQUEST",
                         "TIERED",
                         "INCLUDED",
+                        ...(v.ai_enabled && JSON.parse(v.policy ?? "{}").ai
+                          ? ["TOKENS"]
+                          : []),
                       ].map((x) => (
                         <option key={x}>{x}</option>
                       ))}
@@ -370,6 +380,7 @@ function PolicyEditor({
             origin: data.get("origin"),
             canary: data.get("canary"),
             weight: Number(data.get("weight")),
+            ai: version.ai_enabled ? data.has("ai") : Boolean(policy.ai),
             cacheSeconds: Number(data.get("cacheSeconds")),
             allow: ips("allow"),
             deny: ips("deny"),
@@ -431,6 +442,14 @@ function PolicyEditor({
             required
             defaultValue={policy.weight ?? 0}
           />
+        </label>
+        <label>
+          {version.ai_enabled && (
+            <>
+              <input name="ai" type="checkbox" defaultChecked={policy.ai} />{" "}
+              Meter AI response tokens
+            </>
+          )}
         </label>
         <label>
           Cache public JSON GETs (seconds, 0 disables)

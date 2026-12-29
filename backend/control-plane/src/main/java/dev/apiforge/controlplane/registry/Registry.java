@@ -18,6 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api/v1/tenants/{tenant}")
 @Transactional
 public class Registry {
+  @org.springframework.beans.factory.annotation.Value("${forge.ai.enabled:false}")
+  boolean aiEnabled;
+
   @org.springframework.beans.factory.annotation.Value("${forge.config.enabled:false}")
   boolean configEnabled;
 
@@ -111,8 +114,8 @@ public class Registry {
   public List<Map<String, Object>> versions(@PathVariable UUID tenant, @PathVariable UUID api) {
     publisher(tenant);
     return db.sql(
-            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable from forge.versions where api_id=? order by major desc")
-        .params(configEnabled, api)
+            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable,? as ai_enabled from forge.versions where api_id=? order by major desc")
+        .params(configEnabled, aiEnabled, api)
         .query()
         .listOfRows();
   }
@@ -227,7 +230,7 @@ public class Registry {
       @PathVariable UUID id,
       @RequestBody dev.apiforge.common.Policy policy) {
     publisher(tenant);
-    check(policy.valid());
+    check(policy.valid() && (!policy.ai() || aiEnabled));
     String previous =
         db.sql(
                 "select coalesce(policy::text,'{}') from forge.versions where id=? and state!='RETIRED' for update")
@@ -235,6 +238,12 @@ public class Registry {
             .query(String.class)
             .optional()
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    if (!policy.ai()
+        && db.sql(
+                "select exists(select 1 from forge.plans where version_id=? and pricing::jsonb->>'model'='TOKENS')")
+            .param(id)
+            .query(Boolean.class)
+            .single()) throw new ResponseStatusException(CONFLICT);
     String value = json.writeValueAsString(policy);
     db.sql("update forge.versions set policy=?::jsonb,revision=revision+1 where id=?")
         .params(value, id)

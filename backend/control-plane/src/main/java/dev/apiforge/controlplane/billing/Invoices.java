@@ -132,6 +132,10 @@ class Invoices {
                 "Subscription " + i.get("subscription_id"),
                 "Period " + i.get("period"),
                 "Billable requests " + i.get("calls"),
+                "Input tokens "
+                    + i.get("input_tokens")
+                    + "   Output tokens "
+                    + i.get("output_tokens"),
                 "Total USD " + i.get("total"))) {
           content.showText(line);
           content.newLineAtOffset(0, -25);

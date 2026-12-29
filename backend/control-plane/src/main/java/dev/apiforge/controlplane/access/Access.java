@@ -79,6 +79,16 @@ public class Access {
             && p.burst() <= 100000
             && p.quota() > 0
             && p.quota() <= 1000000000000L);
+    if (p.pricing() != null
+        && p.pricing().model() == dev.apiforge.controlplane.billing.Pricing.Model.TOKENS)
+      check(
+          Boolean.TRUE.equals(
+              db.sql(
+                      "select coalesce((policy->>'ai')::boolean,false) from forge.versions where id=? for update")
+                  .param(p.version())
+                  .query(Boolean.class)
+                  .optional()
+                  .orElse(false)));
     check(p.name() != null && !p.name().isBlank() && p.name().length() <= 100);
     UUID id =
         db.sql(
