@@ -161,7 +161,8 @@ public class Routes implements RouteDefinitionRepository {
               "X-Forge-Example",
               "Content-Type",
               "Accept",
-              "Last-Event-ID"));
+              "Last-Event-ID",
+              "Idempotency-Key"));
       return c;
     }
     return null;

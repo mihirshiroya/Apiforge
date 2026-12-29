@@ -8,6 +8,7 @@ type Version = {
   ai_enabled: boolean;
   streams_enabled: boolean;
   grpc_enabled: boolean;
+  plugin_ids: string;
   policy?: string;
   id: string;
   state: string;
@@ -365,6 +366,8 @@ function PolicyEditor({
         deny: [],
         origin: "",
       };
+  const available = (version.plugin_ids ?? "").split(",").filter(Boolean);
+  const [plugins, selectPlugins] = useState<string[]>(policy.plugins ?? []);
   return (
     <details>
       <summary>Gateway policy</summary>
@@ -383,6 +386,7 @@ function PolicyEditor({
             canary: data.get("canary"),
             weight: Number(data.get("weight")),
             ai: version.ai_enabled ? data.has("ai") : Boolean(policy.ai),
+            plugins,
             grpc: version.grpc_enabled
               ? data.has("grpc")
               : Boolean(policy.grpc),
@@ -510,6 +514,80 @@ function PolicyEditor({
           Blocked IPs
           <input name="deny" defaultValue={policy.deny.join(",")} />
         </label>
+        {(available.length > 0 || plugins.length > 0) && (
+          <fieldset>
+            <legend>Gateway filters</legend>
+            <p>
+              Filters run from top to bottom after authentication and before
+              quota checks. The first rejection stops the request.
+            </p>
+            <ol>
+              {plugins.map((id, i) => (
+                <li key={id}>
+                  <code>{id}</code>{" "}
+                  {!available.includes(id) &&
+                    "Unavailable. Remove to restore traffic."}
+                  <button
+                    type="button"
+                    aria-label={"Move " + id + " up"}
+                    disabled={i === 0}
+                    onClick={() => {
+                      const next = [...plugins];
+                      [next[i - 1], next[i]] = [id, next[i - 1]];
+                      selectPlugins(next);
+                    }}
+                  >
+                    Move up
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={"Remove " + id}
+                    onClick={() =>
+                      selectPlugins(plugins.filter((v) => v !== id))
+                    }
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <label>
+              Add filter
+              <select
+                value=""
+                disabled={plugins.length >= 8}
+                onChange={(e) => {
+                  if (e.target.value)
+                    selectPlugins([...plugins, e.target.value]);
+                }}
+              >
+                <option value="">Choose an approved filter</option>
+                {available
+                  .filter((id) => !plugins.includes(id))
+                  .map((id) => (
+                    <option key={id}>{id}</option>
+                  ))}
+              </select>
+            </label>
+            {plugins.includes("maintenance") && (
+              <p role="alert">
+                Maintenance blocks all authenticated requests with status 503.
+              </p>
+            )}
+            {plugins.includes("require-idempotency") && (
+              <p>
+                POST, PUT and PATCH must include an Idempotency-Key header. The
+                provider handles deduplication.
+              </p>
+            )}
+            {plugins.includes("trace-tag") && (
+              <p>
+                Adds X-Forge-Plugin-Trace to requests and responses. Unique
+                trace IDs prevent cache hits.
+              </p>
+            )}
+          </fieldset>
+        )}
         <button>Save policy</button>
       </form>
     </details>

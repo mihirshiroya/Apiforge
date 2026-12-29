@@ -49,6 +49,13 @@ with sync_playwright() as p:
     policy["policy"]["ai"] = True
     policy["policy"]["grpc"] = True
     policy["policy"]["streamSeconds"] = 120
+    for invalid in [["unknown"], ["trace-tag", "trace-tag"]]:
+        policy["policy"]["plugins"] = invalid
+        editor.fill(json.dumps(policy))
+        with page.expect_response(lambda r: r.url.endswith("/configuration/preview")) as preview:
+            button("Preview changes").click()
+        assert preview.value.status == 400
+    policy["policy"]["plugins"] = ["require-idempotency"]
     editor.fill(json.dumps(policy))
     button("Preview changes").click()
     button("Apply reviewed policy").click()
@@ -135,4 +142,23 @@ with sync_playwright() as p:
     expect(page.get_by_text("5 requests in five minutes", exact=True)).to_be_visible()
     button("Inspect requests").click()
     expect(page.get_by_text("Latest 5 matching requests", exact=True)).to_be_visible()
+    page.get_by_text("Gateway policy", exact=True).click()
+    expect(button("Remove require-idempotency")).to_be_visible()
+    page.get_by_label("Add filter").select_option("trace-tag")
+    button("Move trace-tag up").click()
+    expect(button("Move trace-tag up")).to_be_disabled()
+    page.get_by_label("Add filter").select_option("maintenance")
+    button("Remove maintenance").click()
+    with page.expect_response(lambda r: r.url.endswith("/policy")) as saved:
+        button("Save policy").click()
+    assert saved.value.ok
+    for _ in range(20):
+        button("Check deployment").click()
+        if page.get_by_text(re.compile("Gateway ID .*:3:CLOSED")).count():
+            break
+        time.sleep(.5)
+    else:
+        raise AssertionError("Plugin revision did not load")
+    tagged = send("", 200)
+    assert tagged.headers["x-forge-plugin-trace"] == tagged.headers["x-request-id"]
     browser.close()

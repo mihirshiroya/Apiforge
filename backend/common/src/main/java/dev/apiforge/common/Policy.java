@@ -14,10 +14,12 @@ public record Policy(
     Integer cacheSeconds,
     Boolean ai,
     Integer streamSeconds,
-    Boolean grpc) {
+    Boolean grpc,
+    List<String> plugins) {
   public Policy {
     if (streamSeconds == null) streamSeconds = 0;
     if (grpc == null) grpc = false;
+    plugins = plugins == null ? List.of() : List.copyOf(plugins);
     if (ai == null) ai = false;
     if (weight == null) weight = 0;
     if (cacheSeconds == null) cacheSeconds = 0;
@@ -30,7 +32,20 @@ public record Policy(
       String origin,
       List<String> allow,
       List<String> deny) {
-    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0, 0, false, 0, false);
+    this(
+        timeoutMs,
+        maxBytes,
+        concurrency,
+        origin,
+        allow,
+        deny,
+        null,
+        0,
+        0,
+        false,
+        0,
+        false,
+        java.util.List.of());
   }
 
   private boolean validCanary() {
@@ -47,7 +62,10 @@ public record Policy(
   public static final Policy DEFAULT = new Policy(5000, 1048576, 32, "", List.of(), List.of());
 
   public boolean valid() {
-    return streamSeconds >= 0
+    return plugins.size() <= 8
+        && plugins.stream().allMatch(GatewayPlugin::validId)
+        && new java.util.HashSet<>(plugins).size() == plugins.size()
+        && streamSeconds >= 0
         && streamSeconds <= 86400
         && cacheSeconds >= 0
         && cacheSeconds <= 300

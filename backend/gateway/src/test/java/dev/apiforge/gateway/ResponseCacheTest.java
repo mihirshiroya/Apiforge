@@ -54,7 +54,8 @@ class ResponseCacheTest {
             10,
             false,
             0,
-            false);
+            false,
+            java.util.List.of());
     var route =
         org.springframework.cloud.gateway.route.Route.async()
             .id("test")

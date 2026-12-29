@@ -67,6 +67,15 @@ def echo(ws):
 
 
 class Events(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        assert self.path == "/verify"
+        check_headers(self.headers)
+        assert self.headers["X-Forge-Plugin-Trace"] == self.headers["X-Request-ID"]
+        assert self.headers["X-Forge-Plugin-Verified"] == "yes"
+        assert "X-Forge-Plugin-Forged" not in self.headers
+        self.send_response(200)
+        self.end_headers()
+
     def do_GET(self):
         check_headers(self.headers)
         assert self.path == "/events"
@@ -79,18 +88,66 @@ class Events(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"data: done\n\n")
 
 
+def build_plugin(stack):
+    folder = Path(stack.enter_context(TemporaryDirectory()))
+    classes = folder / "classes"
+    services = classes / "META-INF" / "services"
+    services.mkdir(parents=True)
+    (services / "dev.apiforge.common.GatewayPlugin").write_text("example.ExamplePlugin\n")
+    subprocess.run(["javac", "-cp", "backend/common/target/classes", "-d", classes,
+                    "tests/ExamplePlugin.java"], check=True)
+    jar = folder / "filter.jar"
+    subprocess.run(["jar", "--create", "--file", jar, "-C", classes, "."], check=True)
+    return jar
+
+
+def filter_routes(stack, port):
+    return {
+        slug: publish(stack, slug, port, ["POST /verify"], plugins=plugins)
+        for slug, plugins in [
+            ("custom", ["require-idempotency", "trace-tag", "verify-trace"]),
+            ("reversed", ["verify-trace", "trace-tag"]),
+            ("blocked", ["maintenance"]),
+            ("missing", ["unknown"]),
+        ]
+    }
+
+
+def check_filters(port, keys):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        for slug, expected in [("missing", 503), ("reversed", 403), ("blocked", 503),
+                               ("custom", 400), ("custom", 200)]:
+            headers = {"Host": host, "X-API-Key": keys[slug],
+                       "X-Forge-Plugin-Trace": "spoofed", "X-Forge-Plugin-Forged": "no"}
+            if expected == 200:
+                headers["Idempotency-Key"] = "test:42"
+            conn.request("POST", f"/{slug}/v1/verify", headers=headers)
+            res = conn.getresponse()
+            data = res.read()
+            assert res.status == expected, (slug, res.status, data)
+            if expected == 200:
+                assert res.getheader("X-Forge-Plugin-Result") == "verified"
+                assert res.getheader("X-Forge-Plugin-Trace") == res.getheader("X-Request-ID")
+                assert res.getheader("X-Quota-Remaining") == "99"
+    finally:
+        conn.close()
+    print("External plugin jar, order, denial, spoofing and quota checks passed")
+
+
 def gateway(stack, ports, trust):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     process = subprocess.Popen([
         "java", "-Djavax.net.ssl.trustStore=" + str(trust),
-        "-Djavax.net.ssl.trustStorePassword=fixture", "-Dloader.path=" + os.path.abspath("backend/gateway/target/test-classes"),
+        "-Djavax.net.ssl.trustStorePassword=fixture", "-Dloader.path=" + os.path.abspath("backend/gateway/target/test-classes") + "," + str(build_plugin(stack)),
         "-Dloader.main=dev.apiforge.gateway.WireHarness", "-cp",
         glob.glob("backend/gateway/target/gateway-*.jar")[0],
         "org.springframework.boot.loader.launch.PropertiesLauncher", *map(str, ports),
     ], env=dict(os.environ, SERVER_PORT=str(port), SPRING_DATA_REDIS_DATABASE="14",
                 FORGE_PEPPER=pepper, FORGE_SIGNING_KEY=secrets.token_hex(32),
+                FORGE_PLUGINS_ALLOWED="trace-tag,require-idempotency,maintenance,verify-trace",
                 FORGE_GRPC_ENABLED="true", FORGE_STREAMS_ENABLED="true", FORGE_CACHE_ENABLED="true",
                 SPRING_KAFKA_LISTENER_AUTO_STARTUP="false"))
     stack.callback(process.wait, timeout=35)
@@ -210,7 +267,9 @@ def run():
                              scheme="https", grpc=True, timeoutMs=4500)
         rpc_key = publish(stack, "rpc", rpc, ["POST /demo.Echo/" + m for m in ("Unary","Chat","Collect","List")],
                           grpc=True, timeoutMs=4500)
+        filters = filter_routes(stack, server.server_port)
         port = gateway(stack, [socket_port, server.server_port, rpc, secure], trust)
+        check_filters(port, filters)
         check_rpc(port, rpc_key, off, secure_key)
 
         def open_socket(slug, credential):

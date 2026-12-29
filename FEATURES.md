@@ -84,7 +84,7 @@ These release numbers continue the PRD's GW-09 and ADV-06 requirements. Each cap
 
 - [x] 22. Proxy authenticated WebSocket upgrades and incremental SSE with bounded lifetimes and resume headers.
 - [x] 23. Route native gRPC over HTTP/2, preserve binary messages, metadata and final RPC status.
-- [ ] 24. Load trusted custom gateway filters, validate ordered selections and enforce them before forwarding.
+- [x] 24. Load trusted custom gateway filters, validate ordered selections and enforce them before forwarding.
 
 ### Research
 
@@ -112,3 +112,26 @@ grpcurl -plaintext -authority "$TENANT.localhost" -H "x-api-key: $KEY" \
 ```
 
 Provide your own schema and payload. Unary, client streaming, server streaming and bidirectional calls share the policy timeout and total request byte limit including message framing. Calls consume one request each. HTTP metering records the transport status. Clients receive RPC status and messages through gRPC metadata. Streaming signatures use the literal STREAMING in place of a body digest. They authenticate the signed request fields only, so use TLS to protect message contents. gRPC-Web and automatic schema discovery are outside this release.
+
+### 24. Custom gateway filters
+
+Set FORGE_PLUGINS_ALLOWED on the control plane and all gateways to the same comma-separated IDs. The default empty list disables filters. Local development enables trace-tag, require-idempotency and maintenance. In Gateway policy, add up to eight approved filters in execution order. Save and check deployment. The policy document stores the ordered plugins array.
+
+- trace-tag copies the request ID into X-Forge-Plugin-Trace upstream and on the response. Unique IDs prevent cache reuse.
+- require-idempotency requires an Idempotency-Key for POST, PUT and PATCH. The provider must implement deduplication.
+- maintenance rejects requests with 503 before consuming quota.
+
+Implement [GatewayPlugin](backend/common/src/main/java/dev/apiforge/common/GatewayPlugin.java) in a trusted Java 25 JAR. Providers run with full process privileges. Review every JAR in the loader directory. The allowlist controls selection and provides no code isolation. The gateway runs filters after authentication, before quotas and caching. Each provider receives immutable request metadata and earlier upstream tags. Return a rejection or up to eight tags per direction across the chain. The gateway strips caller-supplied X-Forge-Plugin-* headers and prefixes output tags with that namespace. An exception, unavailable selection or chain exceeding 250 ms fails closed with 503.
+
+Build the [example provider](tests/ExamplePlugin.java) from the repository root after Maven verification. Use an empty directory for this example.
+
+```sh
+mkdir -p /tmp/forge-example/classes/META-INF/services /tmp/forge-example/plugins
+javac -cp backend/common/target/classes -d /tmp/forge-example/classes tests/ExamplePlugin.java
+echo example.ExamplePlugin > /tmp/forge-example/classes/META-INF/services/dev.apiforge.common.GatewayPlugin
+jar --create --file /tmp/forge-example/plugins/example.jar -C /tmp/forge-example/classes .
+export FORGE_PLUGINS_ALLOWED=trace-tag,verify-trace
+java -Dloader.path=/tmp/forge-example/plugins -cp backend/gateway/target/gateway-*.jar org.springframework.boot.loader.launch.PropertiesLauncher
+```
+
+Keep the normal gateway credentials and service settings. Install on all replicas before enabling publisher selection. Select trace-tag followed by verify-trace. Reversing them returns 403. Remove selections before uninstalling providers. Duplicate or missing approved providers prevent startup.
