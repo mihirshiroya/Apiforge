@@ -77,3 +77,17 @@ FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check starts a separate loopback Key
 Set FORGE_ANOMALIES_ENABLED=true on the control plane (enabled in ./dev). Owners, publishers and analysts can open Unusual key traffic. The on-demand check compares each key's latest five minutes with the twelve preceding five-minute windows. Idle windows are zero. The defaults require at least 50 requests, at least triple the average, and more than three population standard deviations above that average. New keys without history use the minimum alone. Adjust the minimum from 5 to 1,000,000 and the multiplier from 2 to 20 per check.
 
 GET /api/v1/tenants/{tenant}/analytics/anomalies?minimum=50&factor=3 returns up to 50 flagged key IDs, counts including 429s and server errors, baseline statistics and the window end time. Inspect requests uses that same end time and key to show up to 100 recent records. Delayed events can change results. Investigate before taking action. Detection never suspends keys or changes quotas.
+
+## Advanced gateway checklist
+
+These release numbers continue the PRD's GW-09 and ADV-06 requirements. Each capability needs an operator switch, publisher controls, deployment through existing version policies and a live gateway test.
+
+- [ ] 22. Proxy authenticated WebSocket upgrades and incremental SSE with bounded lifetimes and resume headers.
+- [ ] 23. Route native gRPC over HTTP/2, preserve binary messages, metadata and final RPC status.
+- [ ] 24. Load trusted custom gateway filters, validate ordered selections and enforce them before forwarding.
+
+### Research
+
+- Spring Cloud Gateway's [WebsocketRoutingFilter](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/WebsocketRoutingFilter.java) upgrades HTTP routes and relays frames. Its [NettyWriteResponseFilter](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/NettyWriteResponseFilter.java) flushes streaming responses. Preserve these paths and bypass response caching.
+- The [gRPC HTTP/2 protocol](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md) specifies canonical POST paths, length-prefixed messages and status in trailers, including responses with only headers. Preserve the method path and carry API version selection separately.
+- Spring's [GlobalFilter contract](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/filter/GlobalFilter.java) supports ordered reactive interception. Separate installation of trusted code by operators from selection of approved filters by publishers.
