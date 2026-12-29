@@ -107,3 +107,5 @@ The first Step 14 release covers two opt-in gateway features. Both are off by de
 Run ./dev and register with a verified email. In Workspace choose Create demo workspace. This creates a private tenant-owned Pet directory API, imports tests/demo.yaml and publishes a sandbox plan. Register an app, subscribe, issue a test GET key and try pet ID 7. Use the returned request ID in Logs. Exceed four rapid requests to see 429. After the bucket refills, request pet ID fault repeatedly to simulate upstream failures. Check for 503 on a normal request while the circuit is open. The fixture exists only with FORGE_DEMO=true. Inspect metering after rollup, then use another account in another workspace to verify separation.
 
 The CI suite covers tenant separation, replay-safe metering, invoicing and the local gateway fault sequence in separate tests. Caching, declarative configuration, general mock generation, AI token pricing and later extensions remain outside this first launch increment.
+
+See the [feature checklist and research](FEATURES.md) for the next gateway and portal workflows.
