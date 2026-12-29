@@ -48,7 +48,7 @@ The PRD ends numbered steps at 14. These three releases continue its priority or
 
 - [x] 19. ADV-05 AI gateway usage, per-key request evidence, token reporting and token-rated invoices.
 - [x] 20. IAM-06 Tenant SSO through Keycloak identity brokering, owner setup and workspace sign-in enforcement.
-- [ ] 21. ANA-07 Per-key traffic anomaly detection with a historical baseline and scoped investigation.
+- [x] 21. ANA-07 Per-key traffic anomaly detection with a historical baseline and scoped investigation.
 
 ### Research
 
@@ -71,3 +71,9 @@ Configure an enterprise OIDC or SAML identity provider in Keycloak. Map the serv
 Sign in with the provider as an existing workspace owner. Ensure a second owner has tested their linked account. In Workspace single sign-on, require the current provider. Membership and application roles still apply. A different sign-in can see the workspace name and provider needed to sign in, but cannot read workspace data or accept its invitations. Existing gateway keys remain valid. An owner using the required provider can remove the requirement. Changes appear in the audit log.
 
 FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check starts a separate loopback Keycloak with two disposable realms on port 8280. The files under deploy/sso contain public test identities and test-only credentials. Never import them into a shared identity service. The test uses OIDC and verifies provider sign-in, enforcement and removal. Production IdP configuration and SAML interoperability require separate validation.
+
+## 21. Key traffic investigation
+
+Set FORGE_ANOMALIES_ENABLED=true on the control plane (enabled in ./dev). Owners, publishers and analysts can open Unusual key traffic. The on-demand check compares each key's latest five minutes with the twelve preceding five-minute windows. Idle windows are zero. The defaults require at least 50 requests, at least triple the average, and more than three population standard deviations above that average. New keys without history use the minimum alone. Adjust the minimum from 5 to 1,000,000 and the multiplier from 2 to 20 per check.
+
+GET /api/v1/tenants/{tenant}/analytics/anomalies?minimum=50&factor=3 returns up to 50 flagged key IDs, counts including 429s and server errors, baseline statistics and the window end time. Inspect requests uses that same end time and key to show up to 100 recent records. Delayed events can change results. Investigate before taking action. Detection never suspends keys or changes quotas.

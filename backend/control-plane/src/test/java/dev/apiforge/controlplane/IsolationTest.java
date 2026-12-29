@@ -67,6 +67,7 @@ class IsolationTest {
               .run(
                   "--server.port=0",
                   "--forge.config.enabled=true",
+                  "--forge.anomalies.enabled=true",
                   "--forge.sso.providers=company",
                   "--forge.payment-key=" + dev.apiforge.common.Grant.secret(),
                   "--spring.data.redis.port=" + redis.getMappedPort(6379),
@@ -240,6 +241,9 @@ class IsolationTest {
         call(200, "sam", "POST", a + path + "/state", "\"DEPRECATED\"");
         call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
         assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
+        call(404, "bob", "GET", a + "/analytics/anomalies", "");
+        call(400, "alice", "GET", a + "/analytics/anomalies?minimum=0", "");
+        call(400, "alice", "GET", a + "/analytics/anomalies?factor=50", "");
         String sso = "{\"provider\":\"company\"}";
         call(403, "sam", "PUT", a + "/sso", sso);
         call(400, "alice", "PUT", a + "/sso", sso);

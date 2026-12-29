@@ -18,6 +18,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 @PreAuthorize("isAuthenticated()")
 public class Identity {
+  @Value("${forge.anomalies.enabled:false}")
+  boolean anomaliesEnabled;
+
   @Value("${forge.sso.providers:}")
   String providers;
 
@@ -160,7 +163,8 @@ public class Identity {
   List<Map<String, Object>> list() {
     context(null);
     return db.sql(
-            "select tenant_id,name,role::text,sso_provider from forge.tenants join forge.memberships using(tenant_id) order by name")
+            "select tenant_id,name,role::text,sso_provider,? AS anomalies_enabled from forge.tenants join forge.memberships using(tenant_id) order by name")
+        .param(anomaliesEnabled)
         .query()
         .listOfRows();
   }

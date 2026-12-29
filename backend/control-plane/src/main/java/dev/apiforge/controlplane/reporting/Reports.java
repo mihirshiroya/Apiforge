@@ -58,15 +58,56 @@ class Reports {
         new HashMap<>());
   }
 
+  @Value("${forge.anomalies.enabled:false}")
+  boolean anomaliesEnabled;
+
+  @Value("classpath:anomalies.sql")
+  org.springframework.core.io.Resource detection;
+
+  @GetMapping("/analytics/anomalies")
+  public Object anomalies(
+      @PathVariable UUID tenant,
+      @RequestParam(defaultValue = "50") int minimum,
+      @RequestParam(defaultValue = "3") int factor)
+      throws java.io.IOException {
+    auth.require(tenant, OWNER, PUBLISHER, ANALYST);
+    if (!anomaliesEnabled)
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.NOT_FOUND);
+    if (minimum < 5 || minimum > 1000000 || factor < 2 || factor > 20)
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.BAD_REQUEST);
+    long endMs = System.currentTimeMillis();
+    var data =
+        store.execute(
+            detection.getContentAsString(java.nio.charset.StandardCharsets.UTF_8),
+            Map.of("tenant", tenant, "minimum", minimum, "factor", factor, "endMs", endMs));
+    return Map.of("endMs", endMs, "rows", json.readTree(data).get("data"));
+  }
+
   @GetMapping("/logs")
   public Object logs(
       @PathVariable UUID tenant,
+      @RequestParam(required = false) UUID keyId,
+      @RequestParam(required = false) Long endMs,
       @RequestParam(required = false) UUID requestId,
       @RequestParam(required = false) Integer status,
       @RequestParam(required = false) UUID subscription,
       @RequestParam(required = false) UUID version) {
     var params = new HashMap<String, Object>();
     String where = "";
+    if (keyId != null) {
+      where += " AND key_id={keyId:UUID}";
+      params.put("keyId", keyId);
+    }
+    if (endMs != null) {
+      if (endMs < 300000)
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.BAD_REQUEST);
+      where += " AND ts>={begin:Int64} AND ts<{end:Int64}";
+      params.put("begin", endMs - 300000);
+      params.put("end", endMs);
+    }
     if (requestId != null) {
       where += " AND request_id={id:String}";
       params.put("id", requestId);

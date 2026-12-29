@@ -15,7 +15,7 @@ def register(page):
     email = f"tester-{secrets.token_hex(6)}@example.test"
     password = secrets.token_urlsafe(24)
     page.goto("http://127.0.0.1:5173/workspace")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.get_by_role("link", name="Register").click()
     for name, value in [("email", email), ("firstName", "Local"), ("lastName", "Tester"),
                         ("password", password), ("password-confirm", password)]:
@@ -113,4 +113,19 @@ with sync_playwright() as p:
         time.sleep(0.5)
     else:
         raise AssertionError("Expected two metered successes, excluding cache and 404s")
+    page.get_by_text("Unusual key traffic", exact=True).click()
+    page.get_by_label("Minimum requests").fill("5")
+    for attempt in range(20):
+        with page.expect_response(lambda r: "/analytics/anomalies?" in r.url) as report:
+            button("Check for spikes").click()
+        assert report.value.ok, report.value.status
+        rows = report.value.json()["rows"]
+        if rows and rows[0]["calls"] == 5:
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Expected the five calls on the new key")
+    expect(page.get_by_text("5 requests in five minutes", exact=True)).to_be_visible()
+    button("Inspect requests").click()
+    expect(page.get_by_text("Latest 5 matching requests", exact=True)).to_be_visible()
     browser.close()

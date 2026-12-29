@@ -1,3 +1,4 @@
+import { Spikes } from "./Spikes";
 import { seed, Checklist } from "./Demo";
 import { Admin } from "./Admin";
 import { lazy, Suspense } from "react";
@@ -10,6 +11,7 @@ import Keycloak from "keycloak-js";
 
 const roles = ["DEVELOPER", "PUBLISHER", "ANALYST", "OWNER"];
 type Team = {
+  anomalies_enabled: boolean;
   sso_provider: string;
   tenant_id: string;
   name: string;
@@ -289,7 +291,12 @@ export function Workspace() {
               )}
               {id &&
                 teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
-                  <Logs tenant={id} key={"logs-" + id} send={request} />
+                  <>
+                    {team?.anomalies_enabled && (
+                      <Spikes tenant={id} send={request} key={"spikes-" + id} />
+                    )}
+                    <Logs tenant={id} key={"logs-" + id} send={request} />
+                  </>
                 )}
               {id && (
                 <Suspense fallback={<p>Loading charts…</p>}>

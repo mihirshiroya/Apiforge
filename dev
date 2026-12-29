@@ -24,7 +24,7 @@ cleanup() {
 }
 trap cleanup EXIT
 for service in control-plane gateway usage-worker; do
-  FORGE_AI_ENABLED=true FORGE_CONFIG_ENABLED=true FORGE_CACHE_ENABLED=true FORGE_RELAY=true FORGE_DEMO=true java -jar backend/"$service"/target/"$service"-*.jar &
+  FORGE_ANOMALIES_ENABLED=true FORGE_AI_ENABLED=true FORGE_CONFIG_ENABLED=true FORGE_CACHE_ENABLED=true FORGE_RELAY=true FORGE_DEMO=true java -jar backend/"$service"/target/"$service"-*.jar &
   children+=("$!")
 done
 (cd web && exec node node_modules/vite/bin/vite.js --host 127.0.0.1) &
@@ -51,7 +51,7 @@ ready 8123/ping Ok
 docker compose exec -T redis redis-cli ping | grep PONG
 docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
 CHECK_EVENTS=1 bash tests/routes.sh
-if [[ ${FORGE_JOURNEY:-} == 1 ]]; then python3 tests/journey.py; fi
+if [[ ${FORGE_JOURNEY:-} == 1 ]]; then python3 tests/anomalies.py; python3 tests/journey.py; fi
 if [[ ${FORGE_BROKER_DEMO:-} == 1 && ${FORGE_JOURNEY:-} == 1 ]]; then python3 tests/broker.py; fi
 echo 'APIForge ready on port 5173'
 if [[ ${1:-} != --check ]]; then wait -n; fi
