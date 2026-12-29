@@ -41,3 +41,17 @@ Run FORGE_JOURNEY=1 ./dev --check with Python Playwright and Chromium or Google 
 Open Documentation and console in the workspace catalog. Add up to 20 query parameters. Duplicate names, empty values and ordering are preserved. Values are URL-encoded and cleared after sending. Keep secrets out of URLs.
 
 Export Postman collection downloads a v2.1 JSON file for the gateway-compatible operations with simple path parameters. It includes automatic and named sandbox requests. Import it into Postman, review baseUrl, set apiKey privately and fill in path variables such as path_id. Supply any request body and query parameters in Postman. Credentials, example bodies and typed inputs are excluded. The browser journey downloads the file and exercises an exported error scenario against the gateway.
+
+## Advanced releases after Step 18
+
+The PRD ends numbered steps at 14. These three releases continue its priority order after the cache, configuration and sandbox work. WebSocket, gRPC and filter plugins remain separate future releases.
+
+- [ ] 19. ADV-05 AI gateway usage, per-key request evidence, token reporting and token-rated invoices.
+- [ ] 20. IAM-06 Tenant SSO through Keycloak identity brokering, owner setup and workspace sign-in enforcement.
+- [ ] 21. ANA-07 Per-key traffic anomaly detection with a historical baseline and scoped investigation.
+
+### Research
+
+- OpenAI's [chat usage](https://github.com/openai/openai-python/blob/main/src/openai/types/completion_usage.py) and [Responses usage](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/response_usage.py) use different input and output names. Normalize the two top-level counters. Nested cached and reasoning counts are subsets.
+- [Keycloak JS](https://github.com/keycloak/keycloak-js/blob/main/lib/keycloak.js) sends an identity provider hint. [Keycloak's broker](https://github.com/keycloak/keycloak/blob/main/services/src/main/java/org/keycloak/services/resources/IdentityBrokerService.java) records the provider alias in the session. A hint guides sign-in. Enforce policy with a trusted claim in the verified access token.
+- [Prometheus range functions](https://github.com/prometheus/prometheus/blob/main/docs/querying/functions.md) describe population standard deviation over a time interval. Use comparable windows including zeroes, an absolute floor and a relative threshold to keep low-volume noise out of the investigation list.
