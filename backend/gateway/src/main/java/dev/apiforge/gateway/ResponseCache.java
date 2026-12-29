@@ -72,12 +72,15 @@ class ResponseCache implements GlobalFilter, Ordered {
     for (String name :
         List.of(
             "Set-Cookie",
-            "Vary",
             "Content-Encoding",
             "Content-Range",
             "Age",
             "Pragma",
             "Content-Disposition")) if (h.containsHeader(name)) return 0;
+    // Spring adds these Vary fields before the route runs. The request variant includes them.
+    for (String field : h.getVary())
+      if (!Set.of("origin", "access-control-request-method", "access-control-request-headers")
+          .contains(field.toLowerCase(Locale.ROOT))) return 0;
     var match = PUBLIC.matcher(Objects.toString(h.getCacheControl(), ""));
     if (!match.matches()) return 0;
     long age = h.getDate() < 0 ? 0 : Math.max(0, (now - h.getDate() + 999) / 1000);

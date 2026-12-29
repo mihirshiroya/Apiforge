@@ -28,7 +28,7 @@ class MigrationTest {
       var flyway = connect(postgres);
       assertEquals(0, flyway.migrate().migrationsExecuted);
       flyway.validate();
-      assertEquals("9", flyway.info().current().getVersion().getVersion());
+      assertEquals("10", flyway.info().current().getVersion().getVersion());
     }
   }
 }

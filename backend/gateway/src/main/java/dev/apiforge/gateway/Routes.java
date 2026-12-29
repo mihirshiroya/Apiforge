@@ -75,6 +75,8 @@ public class Routes implements RouteDefinitionRepository {
               s.tenant().toString(),
               "version",
               s.id().toString(),
+              "examples",
+              s.examples().getOrDefault(operation, Map.of()),
               "deprecated",
               s.deprecated() != null,
               "revision",
@@ -85,6 +87,8 @@ public class Routes implements RouteDefinitionRepository {
               new PredicateDefinition("Method=" + pair[0]),
               new PredicateDefinition("Path=" + s.prefix() + path)));
       var filters = new ArrayList<FilterDefinition>();
+      if (!"mock.apiforge.test".equals(upstream.getHost()))
+        filters.add(new FilterDefinition("RemoveRequestHeader=X-Forge-Example"));
       for (String header :
           List.of(
               "Authorization",
@@ -150,7 +154,8 @@ public class Routes implements RouteDefinitionRepository {
       var c = new org.springframework.web.cors.CorsConfiguration();
       if (!policy.origin().isBlank()) c.addAllowedOrigin(policy.origin());
       c.addAllowedMethod(verb);
-      c.setAllowedHeaders(List.of("X-API-Key", "Authorization", "Content-Type", "Accept"));
+      c.setAllowedHeaders(
+          List.of("X-API-Key", "Authorization", "X-Forge-Example", "Content-Type", "Accept"));
       return c;
     }
     return null;

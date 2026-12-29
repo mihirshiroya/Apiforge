@@ -13,7 +13,7 @@ The first launch added JWT and weighted routing. This increment follows the next
 
 - [x] 15. Per-version GET caching, bounded freshness, bypass, invalidation and hit diagnostics.
 - [x] 16. Declarative gateway policies with JSON export, validation, change preview and guarded apply.
-- [ ] 17. Sandbox responses from OpenAPI examples, scenario selection and error simulation.
+- [x] 17. Sandbox responses from OpenAPI examples, scenario selection and error simulation.
 - [ ] 18. Portable Postman collections, reusable URL parameters and interactive query parameters.
 
 ## Response caching
@@ -27,3 +27,11 @@ Only 200 JSON GET responses of known length up to 64 KiB with **Cache-Control: p
 Enable FORGE_CONFIG_ENABLED=true in the control plane (included in ./dev). Open an active API version, expand Import or export policy and load the current configuration. Download JSON for version control, edit the policy fields and preview before applying. The version identifier and revision prevent applying a document to the wrong resource or overwriting a newer configuration.
 
 For automation, use the control-plane bearer token with GET /api/v1/tenants/{tenant}/versions/{version}/configuration. POST the edited document to the same path with /preview appended. PUT to the original path to apply it. Both return the field changes. A stale revision returns 409. No-op applies skip audit and deployment. The document covers one gateway policy, excluding credentials, plans and the API specification.
+
+## Sandbox examples
+
+With FORGE_DEMO=true on the local gateway, import a new version with upstream https://mock.apiforge.test. Use only synthetic data. For application/json the importer reads inline named examples, a media example or a schema example. It ignores external references. Each operation can have 32 examples of up to 64 KiB each, with a 262,144 character budget for the serialized examples per version. Existing versions keep their original echo behavior until a new version is imported.
+
+Select a scenario in Documentation and console or set X-Forge-Example to a status and name such as 404.missing. Automatic mode chooses the first success in lexical order, then falls back to path echo if none exists. Explicit scenarios bypass caching. The local fixture reserves /pets/fault for circuit tests.
+
+Run FORGE_JOURNEY=1 ./dev --check with Python Playwright and Chromium or Google Chrome installed. This creates a disposable local account and workspace, verifies its email with Mailpit, previews and deploys a policy, subscribes, issues a test key and checks JSON, a cache hit with a new request ID and a 404 example. Use a disposable Compose environment since the account and demo records persist.

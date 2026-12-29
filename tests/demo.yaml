@@ -21,3 +21,10 @@ paths:
                 properties:
                   name: {type: string}
               example: {name: Milo}
+        '404':
+          description: Unknown pet
+          content:
+            application/json:
+              examples:
+                missing:
+                  value: {message: Pet not found}

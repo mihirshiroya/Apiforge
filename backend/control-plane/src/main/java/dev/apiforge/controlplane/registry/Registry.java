@@ -117,7 +117,7 @@ public class Registry {
         .listOfRows();
   }
 
-  static List<String> parse(String spec) {
+  static List<String> parse(String spec, Map<String, Map<String, String>> examples) {
     check(spec != null && spec.length() <= 1000000);
     ParseOptions options = new ParseOptions();
     options.setResolve(false);
@@ -135,7 +135,16 @@ public class Registry {
         .forEach(
             (path, item) -> {
               check(path.startsWith("/") && item != null && item.get$ref() == null);
-              item.readOperationsMap().forEach((verb, op) -> operations.add(verb + " " + path));
+              item.readOperationsMap()
+                  .forEach(
+                      (verb, op) -> {
+                        String key = verb + " " + path;
+                        operations.add(key);
+                        if (examples != null) {
+                          var scenarios = Examples.extract(op);
+                          if (!scenarios.isEmpty()) examples.put(key, scenarios);
+                        }
+                      });
             });
     check(!operations.isEmpty());
     return operations;
@@ -158,7 +167,11 @@ public class Registry {
             && uri.getQuery() == null
             && Set.of("http", "https").contains(uri.getScheme()));
     check(dev.apiforge.common.Addresses.safe(uri));
-    var operations = parse(body.specification());
+    var examples = new TreeMap<String, Map<String, String>>();
+    var operations =
+        parse(body.specification(), "mock.apiforge.test".equals(uri.getHost()) ? examples : null);
+    var encoded = json.writeValueAsString(examples);
+    check(encoded.length() <= 262144);
     if (db.sql("select count(*) from forge.apis where id=?")
             .param(api)
             .query(Integer.class)
@@ -166,13 +179,14 @@ public class Registry {
         == 0) throw new ResponseStatusException(NOT_FOUND);
     UUID id =
         db.sql(
-                "insert into forge.versions(tenant_id,api_id,major,upstream,spec,operations) values(forge.tenant(),?,?,?,?,?::jsonb) on conflict do nothing returning id")
+                "insert into forge.versions(tenant_id,api_id,major,upstream,spec,operations,examples) values(forge.tenant(),?,?,?,?,?::jsonb,?::jsonb) on conflict do nothing returning id")
             .params(
                 api,
                 body.major(),
                 body.upstream(),
                 body.specification(),
-                json.writeValueAsString(operations))
+                json.writeValueAsString(operations),
+                encoded)
             .query(UUID.class)
             .optional()
             .orElseThrow(() -> new ResponseStatusException(CONFLICT));

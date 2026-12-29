@@ -21,6 +21,11 @@ class ResponseCacheTest {
     h.setCacheControl("public, max-age=20");
     h.setDate(95000);
     assertEquals(15, ResponseCache.lifetime(h, 30, 100000));
+    h.setVary(
+        java.util.List.of(
+            "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"));
+    assertEquals(15, ResponseCache.lifetime(h, 30, 100000));
+    h.remove("Vary");
     assertEquals(4, ResponseCache.lifetime(h, 4, 100000));
     assertEquals(0, ResponseCache.lifetime(h, 30, 116000));
     for (String field : new String[] {"Vary", "Age", "Set-Cookie", "Content-Encoding"}) {

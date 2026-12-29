@@ -197,12 +197,12 @@ export function Workspace() {
           )}
           {(owner ||
             teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER") && (
-            <Registry tenant={id} key={id} send={request} />
+            <Registry tenant={id} key={"registry-" + id} send={request} />
           )}
           {id && (
             <Access
               tenant={id}
-              key={id}
+              key={"access-" + id}
               send={request}
               manager={
                 owner ||
@@ -212,7 +212,7 @@ export function Workspace() {
           )}
           {id &&
             teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
-              <Logs tenant={id} key={id} send={request} />
+              <Logs tenant={id} key={"logs-" + id} send={request} />
             )}
           {id && (
             <Suspense fallback={<p>Loading charts…</p>}>

@@ -44,6 +44,7 @@ class RoutesTest {
             "PUBLISHED",
             1,
             null,
+            null,
             null);
     var route = Routes.routes(snapshot).getFirst();
     assertEquals(tenant.toString(), route.getMetadata().get("tenant"));

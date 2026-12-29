@@ -13,6 +13,7 @@ type Sub = App & {
 type Plan = App & {
   spec: string;
   operations: string;
+  examples?: string;
   pricing: string;
   plan: string;
   major: number;

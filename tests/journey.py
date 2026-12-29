@@ -1,0 +1,83 @@
+"""Exercise ./dev with a new local Keycloak registration and Mailpit."""
+import shutil
+import json
+import re
+import secrets
+import time
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+def mail(path):
+    with urlopen("http://127.0.0.1:8025/api/v1/" + path, timeout=5) as response:
+        return json.load(response)
+
+def register(page):
+    email = f"tester-{secrets.token_hex(6)}@example.test"
+    password = secrets.token_urlsafe(24)
+    page.goto("http://127.0.0.1:5173/workspace")
+    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("link", name="Register").click()
+    for name, value in [("email", email), ("firstName", "Local"), ("lastName", "Tester"),
+                        ("password", password), ("password-confirm", password)]:
+        page.locator(f'input[name="{name}"]').fill(value)
+    page.locator('[type="submit"]').first.click()
+    for _ in range(25):
+        for msg in mail("messages")["messages"]:
+            if msg["To"][0]["Address"] == email:
+                body = mail("message/" + msg["ID"])["Text"]
+                link = re.search(r"http://127\.0\.0\.1:8180/realms/forge/login-actions/[^\s]+", body)
+                assert link
+                page.goto(link.group())
+                return
+        time.sleep(0.5)
+    raise AssertionError("No verification email")
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=shutil.which("chromium") or shutil.which("google-chrome"))
+    page = browser.new_page()
+    page.set_default_timeout(30000)
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+    register(page)
+    button("Create demo workspace").click()
+    page.get_by_text("Import or export policy", exact=True).click()
+    button("Load current policy").click()
+    editor = page.locator(".policy-document textarea")
+    expect(editor).to_have_value(re.compile("cacheSeconds"))
+    policy = json.loads(editor.input_value())
+    policy["policy"]["cacheSeconds"] = 60
+    editor.fill(json.dumps(policy))
+    button("Preview changes").click()
+    button("Apply reviewed policy").click()
+    expect(page.locator('[name="cacheSeconds"]')).to_have_value("60")
+    for attempt in range(20):
+        button("Check deployment").click()
+        if page.get_by_text(re.compile("Gateway ID .*:2:CLOSED")).count():
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Gateway revision 2 did not load")
+    page.get_by_placeholder("Application name").fill("Tests")
+    button("Create app").click()
+    button("Subscribe").click()
+    button("Generate key").click()
+    key = page.locator("dialog code").inner_text()
+    button("Dismiss").click()
+    page.get_by_text("Documentation and console", exact=True).click()
+    def send(scenario, status):
+        if scenario:
+            page.get_by_label("Sandbox response").select_option(scenario)
+        page.get_by_placeholder("id", exact=True).fill("7")
+        page.get_by_label("API key or token").fill(key)
+        with page.expect_response(lambda response: "/try/" in response.url) as result:
+            button("Send request").click()
+        assert result.value.status == status, result.value.status
+        return result.value
+    response = send("", 200)
+    assert response.headers.get("x-forge-cache") == "MISS"
+    assert response.json()["name"] == "Milo"
+    hit = send("", 200)
+    assert hit.headers.get("x-forge-cache") == "HIT"
+    assert hit.headers["x-request-id"] != response.headers["x-request-id"]
+    assert send("404.missing", 404).json()["message"] == "Pet not found"
+    browser.close()

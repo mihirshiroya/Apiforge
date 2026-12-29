@@ -1,9 +1,18 @@
 import { useState } from "react";
-type Docs = { slug: string; major: number; operations: string; spec: string };
+type Docs = {
+  slug: string;
+  major: number;
+  operations: string;
+  examples?: string;
+  spec: string;
+};
 export function Console({ tenant, api }: { tenant: string; api: Docs }) {
   const ops: string[] = JSON.parse(api.operations);
   const [op, choose] = useState(ops[0]);
   const [method, path] = op.split(" ");
+  const examples = Object.keys(
+    JSON.parse(api.examples ?? "{}")[op] ?? {},
+  ).sort();
   const [result, show] = useState("");
   const prefix = "/" + api.slug + "/v" + api.major;
   const url =
@@ -70,6 +79,9 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
             const response = await fetch("/try/" + tenant + prefix + concrete, {
               method,
               headers: {
+                ...(data.get("example")
+                  ? { "X-Forge-Example": String(data.get("example")) }
+                  : {}),
                 ...(data.get("scheme") === "jwt"
                   ? { Authorization: "Bearer " + data.get("key") }
                   : { "X-API-Key": String(data.get("key")) }),
@@ -96,6 +108,17 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
           }
         }}
       >
+        {examples.length > 0 && (
+          <label>
+            Sandbox response
+            <select name="example">
+              <option value="">Automatic</option>
+              {examples.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {Array.from(path.matchAll(/\{([^}]+)\}/g), (m) => (
           <input key={m[1]} name={"arg-" + m[1]} placeholder={m[1]} required />
         ))}

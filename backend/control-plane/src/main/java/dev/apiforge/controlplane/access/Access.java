@@ -104,7 +104,7 @@ public class Access {
       @PathVariable UUID t, @RequestParam(defaultValue = "") String q) {
     var role = auth.require(t);
     return db.sql(
-            "select p.id,a.name,a.slug,v.major,a.description,v.operations::text,v.spec,p.name as plan,p.pricing,p.approval from forge.plans p join forge.versions v on v.id=p.version_id join forge.apis a on a.id=v.api_id where v.state='PUBLISHED' and (a.visibility='PUBLIC' or ?) and a.name ilike ? order by a.slug")
+            "select p.id,a.name,a.slug,v.major,a.description,v.operations::text,v.examples::text,v.spec,p.name as plan,p.pricing,p.approval from forge.plans p join forge.versions v on v.id=p.version_id join forge.apis a on a.id=v.api_id where v.state='PUBLISHED' and (a.visibility='PUBLIC' or ?) and a.name ilike ? order by a.slug")
         .params(role == OWNER || role == PUBLISHER, "%" + q + "%")
         .query()
         .listOfRows();

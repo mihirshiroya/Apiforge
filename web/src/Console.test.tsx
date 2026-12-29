@@ -10,6 +10,7 @@ it("lists the operation and language examples without embedding a key", () => {
         operations: '["GET /pets/{id}"]',
         slug: "pets",
         spec: "openapi: 3.0.3",
+        examples: JSON.stringify({ "GET /pets/{id}": { "404.missing": "{}" } }),
       }}
     />,
   );
@@ -20,6 +21,7 @@ it("lists the operation and language examples without embedding a key", () => {
     "requests.request",
     "/pets/v1/pets/{id}",
     "Download OpenAPI",
+    "404.missing",
     "JWT (requires gateway flag)",
   ])
     expect(page).toContain(sample);

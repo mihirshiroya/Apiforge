@@ -13,8 +13,10 @@ public record Snapshot(
     String state,
     long revision,
     Policy policy,
-    Long deprecated) {
+    Long deprecated,
+    java.util.Map<String, java.util.Map<String, String>> examples) {
   public Snapshot {
+    if (examples == null) examples = java.util.Map.of();
     if (policy == null) policy = Policy.DEFAULT;
   }
 
