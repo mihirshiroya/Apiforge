@@ -1,0 +1,75 @@
+{
+  "realm": "forge",
+  "enabled": true,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "smtpServer": {
+    "host": "mail",
+    "port": "1025",
+    "from": "account@forge.test"
+  },
+  "clients": [
+    {
+      "clientId": "portal",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:5173/*"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "control",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "control",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "broker",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "config": {
+            "user.session.note": "identity_provider",
+            "claim.name": "forge_idp",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "company",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "config": {
+        "clientId": "broker",
+        "clientSecret": "demo-only",
+        "authorizationUrl": "http://127.0.0.1:8280/realms/company/protocol/openid-connect/auth",
+        "tokenUrl": "http://127.0.0.1:8080/realms/company/protocol/openid-connect/token",
+        "userInfoUrl": "http://127.0.0.1:8080/realms/company/protocol/openid-connect/userinfo",
+        "issuer": "http://127.0.0.1:8280/realms/company",
+        "validateSignature": "true",
+        "useJwksUrl": "true",
+        "jwksUrl": "http://127.0.0.1:8080/realms/company/protocol/openid-connect/certs",
+        "defaultScope": "openid email profile",
+        "syncMode": "IMPORT"
+      }
+    }
+  ]
+}

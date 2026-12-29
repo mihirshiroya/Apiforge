@@ -25,7 +25,7 @@ def register(page):
         for msg in mail("messages")["messages"]:
             if msg["To"][0]["Address"] == email:
                 body = mail("message/" + msg["ID"])["Text"]
-                link = re.search(r"http://127\.0\.0\.1:8180/realms/forge/login-actions/[^\s]+", body)
+                link = re.search(r"http://127\.0\.0\.1:8[12]80/realms/forge/login-actions/[^\s]+", body)
                 assert link
                 page.goto(link.group())
                 return

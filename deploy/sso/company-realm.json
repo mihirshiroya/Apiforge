@@ -1,0 +1,34 @@
+{
+  "realm": "company",
+  "enabled": true,
+  "attributes": {
+    "frontendUrl": "http://127.0.0.1:8280"
+  },
+  "clients": [
+    {
+      "clientId": "broker",
+      "secret": "demo-only",
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "http://127.0.0.1:8280/realms/forge/broker/company/endpoint"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "local-broker",
+      "email": "broker@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Local",
+      "lastName": "Broker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-fixture-only",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

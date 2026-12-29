@@ -47,7 +47,7 @@ Export Postman collection downloads a v2.1 JSON file for the gateway-compatible 
 The PRD ends numbered steps at 14. These three releases continue its priority order after the cache, configuration and sandbox work. WebSocket, gRPC and filter plugins remain separate future releases.
 
 - [x] 19. ADV-05 AI gateway usage, per-key request evidence, token reporting and token-rated invoices.
-- [ ] 20. IAM-06 Tenant SSO through Keycloak identity brokering, owner setup and workspace sign-in enforcement.
+- [x] 20. IAM-06 Tenant SSO through Keycloak identity brokering, owner setup and workspace sign-in enforcement.
 - [ ] 21. ANA-07 Per-key traffic anomaly detection with a historical baseline and scoped investigation.
 
 ### Research
@@ -63,3 +63,11 @@ Set FORGE_AI_ENABLED=true on the control plane and gateway. Enable Meter AI resp
 The gateway inspects uncompressed, non-streaming successful JSON bodies up to 1 MiB in memory. Only counts and status enter telemetry. Missing, inconsistent, streaming and oversized usage is unavailable, never estimated. Cache hits record zero provider usage. Request quotas still apply. Review the last 30 days in AI token usage and inspect individual request IDs in Logs.
 
 For a TOKENS plan set unit to USD per thousand input tokens and additional to USD per thousand output tokens. The monthly total rounds once to cents. The ledger retains request counts and both token counts. A token plan prevents switching off the version policy. Keep the global feature flag enabled while selling token plans. Trust the provider's counts only on verified upstreams and reconcile unavailable usage before relying on invoices. Local examples use synthetic counts.
+
+## 20. Tenant single sign-on
+
+Configure an enterprise OIDC or SAML identity provider in Keycloak. Map the server-owned identity_provider user session note to the string claim forge_idp on portal access tokens. Do not map editable profile attributes. Keep issuer, signature, audience and verified email checks enabled. Set FORGE_SSO_PROVIDERS on the control plane to an allowlist of comma-separated public aliases without spaces. An empty list disables new enrollment. Keep active providers available until all workspaces remove enforcement.
+
+Sign in with the provider as an existing workspace owner. Ensure a second owner has tested their linked account. In Workspace single sign-on, require the current provider. Membership and application roles still apply. A different sign-in can see the workspace name and provider needed to sign in, but cannot read workspace data or accept its invitations. Existing gateway keys remain valid. An owner using the required provider can remove the requirement. Changes appear in the audit log.
+
+FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check starts a separate loopback Keycloak with two disposable realms on port 8280. The files under deploy/sso contain public test identities and test-only credentials. Never import them into a shared identity service. The test uses OIDC and verifies provider sign-in, enforcement and removal. Production IdP configuration and SAML interoperability require separate validation.

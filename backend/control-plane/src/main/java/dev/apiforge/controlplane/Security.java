@@ -21,6 +21,7 @@ class Security {
                     .permitAll()
                     .requestMatchers(
                         "/actuator/health",
+                        "/api/sso/providers",
                         "/actuator/health/**",
                         "/actuator/prometheus",
                         "/api/catalog/*",

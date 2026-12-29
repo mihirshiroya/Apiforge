@@ -18,6 +18,51 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 @PreAuthorize("isAuthenticated()")
 public class Identity {
+  @Value("${forge.sso.providers:}")
+  String providers;
+
+  record Sso(String provider) {}
+
+  static String provider() {
+    String claim = user().getClaimAsString("forge_idp");
+    return claim == null ? "" : claim;
+  }
+
+  void checkProvider(UUID id) {
+    String expected =
+        db.sql("select sso_provider from forge.tenants where tenant_id=?")
+            .param(id)
+            .query(String.class)
+            .optional()
+            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    if (!expected.isEmpty() && !expected.equals(provider()))
+      throw new ResponseStatusException(FORBIDDEN);
+  }
+
+  @PutMapping("/{id}/sso")
+  void configureSso(@PathVariable UUID id, @RequestBody Sso input) {
+    require(id, Role.OWNER);
+    String desired = input.provider();
+    if (desired == null
+        || !desired.isEmpty()
+            && (!desired.equals(provider())
+                || !desired.matches("[a-zA-Z0-9_.-]{1,64}")
+                || !Arrays.asList(providers.split(",")).contains(desired)))
+      throw new ResponseStatusException(BAD_REQUEST);
+    String previous =
+        db.sql("select sso_provider from forge.tenants where tenant_id=? for update")
+            .param(id)
+            .query(String.class)
+            .single();
+    if (!previous.isEmpty() && !previous.equals(provider()))
+      throw new ResponseStatusException(FORBIDDEN);
+    if (previous.equals(desired)) return;
+    db.sql("update forge.tenants set sso_provider=? where tenant_id=?")
+        .params(desired, id)
+        .update();
+    audit("sso", id.toString(), previous, desired);
+  }
+
   private final JdbcClient db;
   private final JavaMailSenderAdapter invitations;
 
@@ -91,6 +136,7 @@ public class Identity {
             .query(Role.class)
             .optional()
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    checkProvider(id);
     if (allowed.length > 0 && !Arrays.asList(allowed).contains(role))
       throw new ResponseStatusException(FORBIDDEN);
     return role;
@@ -114,7 +160,7 @@ public class Identity {
   List<Map<String, Object>> list() {
     context(null);
     return db.sql(
-            "select tenant_id,name,role::text from forge.tenants join forge.memberships using(tenant_id) order by name")
+            "select tenant_id,name,role::text,sso_provider from forge.tenants join forge.memberships using(tenant_id) order by name")
         .query()
         .listOfRows();
   }
@@ -125,7 +171,9 @@ public class Identity {
       throw new ResponseStatusException(BAD_REQUEST);
     UUID id = UUID.randomUUID();
     context(id);
-    db.sql("insert into forge.tenants values(?,?)").params(id, body.name().strip()).update();
+    db.sql("insert into forge.tenants(tenant_id,name) values(?,?)")
+        .params(id, body.name().strip())
+        .update();
     audit("create", id.toString(), null, body.name());
     join(Role.OWNER);
     return id;
@@ -171,6 +219,7 @@ public class Identity {
   @PostMapping("/{id}/accept")
   void accept(@PathVariable UUID id, @RequestBody UUID token) {
     context(id);
+    checkProvider(id);
     Role role =
         db.sql(
                 "delete from forge.invitations where id=? and email=? and expires>now() returning role")

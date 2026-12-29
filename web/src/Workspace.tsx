@@ -9,11 +9,18 @@ import { useState, useEffect } from "react";
 import Keycloak from "keycloak-js";
 
 const roles = ["DEVELOPER", "PUBLISHER", "ANALYST", "OWNER"];
-type Team = { tenant_id: string; name: string; role: string };
+type Team = {
+  sso_provider: string;
+  tenant_id: string;
+  name: string;
+  role: string;
+};
 type Member = { email: string; subject: string; role: string };
 const auth = new Keycloak({
   url: import.meta.env.DEV
-    ? "http://127.0.0.1:8180"
+    ? import.meta.env.VITE_BROKER_DEMO === "1"
+      ? "http://127.0.0.1:8280"
+      : "http://127.0.0.1:8180"
     : location.origin + "/auth",
   realm: "forge",
   clientId: "portal",
@@ -59,7 +66,18 @@ export function Workspace() {
       : null,
   );
   const [history, setHistory] = useState("");
-  const owner = teams.find((t) => t.tenant_id === id)?.role === "OWNER";
+  const team = teams.find((t) => t.tenant_id === id);
+  const [providers, setProviders] = useState<string[]>([]);
+  const provider = String(auth.tokenParsed?.forge_idp ?? "");
+  const locked = Boolean(team?.sso_provider && team.sso_provider !== provider);
+  const owner = !locked && team?.role === "OWNER";
+  useEffect(() => {
+    void fetch("/api/sso/providers")
+      .then((r) => r.json())
+      .then(setProviders)
+      .catch(() => setProviders([]));
+  }, []);
+
   async function run(action: () => Promise<void>) {
     show("Working…");
     try {
@@ -134,6 +152,16 @@ export function Workspace() {
       {signed === false && (
         <>
           <p>Sign in or register with a verified email.</p>
+          {providers.map((alias) => (
+            <button
+              key={alias}
+              onClick={() =>
+                auth.login({ idpHint: alias, redirectUri: location.href })
+              }
+            >
+              Sign in with {alias}
+            </button>
+          ))}
           <button onClick={() => auth.login({ redirectUri: location.href })}>
             Sign in
           </button>
@@ -195,100 +223,151 @@ export function Workspace() {
           ) : (
             <p>No workspaces yet.</p>
           )}
-          {(owner ||
-            teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER") && (
-            <Registry tenant={id} key={"registry-" + id} send={request} />
-          )}
-          {id && (
-            <Access
-              tenant={id}
-              key={"access-" + id}
-              send={request}
-              manager={
-                owner ||
-                teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER"
-              }
-            />
-          )}
-          {id &&
-            teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
-              <Logs tenant={id} key={"logs-" + id} send={request} />
-            )}
-          {id && (
-            <Suspense fallback={<p>Loading charts…</p>}>
-              <Analytics key={id} tenant={id} send={request} />
-            </Suspense>
-          )}
-          {owner && (
+          {locked ? (
+            <p role="alert">
+              This workspace requires {team?.sso_provider}. Sign out and sign in
+              with this provider.
+            </p>
+          ) : (
             <>
-              <h2>Members</h2>
-              <button
-                onClick={() =>
-                  run(async () =>
-                    setHistory(
-                      JSON.stringify(
-                        await request("/" + id + "/deliveries"),
-                        null,
-                        2,
-                      ),
-                    ),
-                  )
-                }
-              >
-                Notification history
-              </button>
-              <pre>{history}</pre>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const data = Object.fromEntries(
-                    new FormData(e.currentTarget),
-                  );
-                  void run(async () => {
-                    await request("/" + id + "/invitations", data);
-                    alert("Invitation sent");
-                  });
-                }}
-              >
-                <input
-                  type="email"
-                  required
-                  name="email"
-                  placeholder="Member email"
+              {owner && (providers.length > 0 || team?.sso_provider) && (
+                <details>
+                  <summary>Workspace single sign-on</summary>
+                  <p>Required provider · {team?.sso_provider || "None"}</p>
+                  <p>
+                    Members must use this provider for workspace access.
+                    Existing gateway keys remain active.
+                  </p>
+                  {team?.sso_provider || providers.includes(provider) ? (
+                    <button
+                      onClick={() => {
+                        const value = team?.sso_provider ? "" : provider;
+                        if (
+                          confirm(
+                            value
+                              ? "Require " + value + " for all members?"
+                              : "Allow all sign-in methods again?",
+                          )
+                        )
+                          void run(async () => {
+                            await request(
+                              "/" + id + "/sso",
+                              { provider: value },
+                              "PUT",
+                            );
+                            await refresh(id);
+                          });
+                      }}
+                    >
+                      {team?.sso_provider
+                        ? "Remove SSO requirement"
+                        : "Require " + provider}
+                    </button>
+                  ) : (
+                    <p>
+                      Sign in through an approved provider before enabling
+                      enforcement.
+                    </p>
+                  )}
+                </details>
+              )}
+              {(owner ||
+                teams.find((t) => t.tenant_id === id)?.role ===
+                  "PUBLISHER") && (
+                <Registry tenant={id} key={"registry-" + id} send={request} />
+              )}
+              {id && (
+                <Access
+                  tenant={id}
+                  key={"access-" + id}
+                  send={request}
+                  manager={
+                    owner ||
+                    teams.find((t) => t.tenant_id === id)?.role === "PUBLISHER"
+                  }
                 />
-                <select name="role">
-                  {roles.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-                <button>Invite</button>
-              </form>
-              {members.map((m) => (
-                <article key={m.subject}>
-                  {m.email}
-                  <select
-                    aria-label={"Role for " + m.email}
-                    disabled={auth.subject === m.subject}
-                    value={m.role}
-                    onChange={(e) => {
-                      const role = e.target.value;
-                      if (confirm("Change role to " + role + "?"))
-                        void run(async () => {
-                          await request(
-                            "/" + id + "/members/" + m.subject,
-                            { role },
-                            "PUT",
-                          );
-                          setMembers(await request("/" + id + "/members"));
-                        });
+              )}
+              {id &&
+                teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
+                  <Logs tenant={id} key={"logs-" + id} send={request} />
+                )}
+              {id && (
+                <Suspense fallback={<p>Loading charts…</p>}>
+                  <Analytics key={id} tenant={id} send={request} />
+                </Suspense>
+              )}
+              {owner && (
+                <>
+                  <h2>Members</h2>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        setHistory(
+                          JSON.stringify(
+                            await request("/" + id + "/deliveries"),
+                            null,
+                            2,
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    Notification history
+                  </button>
+                  <pre>{history}</pre>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = Object.fromEntries(
+                        new FormData(e.currentTarget),
+                      );
+                      void run(async () => {
+                        await request("/" + id + "/invitations", data);
+                        alert("Invitation sent");
+                      });
                     }}
                   >
-                    {roles.map((r) => (
-                      <option key={r}>{r}</option>
-                    ))}
-                  </select>
-                </article>
-              ))}
+                    <input
+                      type="email"
+                      required
+                      name="email"
+                      placeholder="Member email"
+                    />
+                    <select name="role">
+                      {roles.map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                    <button>Invite</button>
+                  </form>
+                  {members.map((m) => (
+                    <article key={m.subject}>
+                      {m.email}
+                      <select
+                        aria-label={"Role for " + m.email}
+                        disabled={auth.subject === m.subject}
+                        value={m.role}
+                        onChange={(e) => {
+                          const role = e.target.value;
+                          if (confirm("Change role to " + role + "?"))
+                            void run(async () => {
+                              await request(
+                                "/" + id + "/members/" + m.subject,
+                                { role },
+                                "PUT",
+                              );
+                              setMembers(await request("/" + id + "/members"));
+                            });
+                        }}
+                      >
+                        {roles.map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </article>
+                  ))}
+                </>
+              )}
             </>
           )}
         </>

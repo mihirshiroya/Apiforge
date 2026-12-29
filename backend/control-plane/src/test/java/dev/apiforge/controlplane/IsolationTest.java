@@ -28,7 +28,8 @@ class IsolationTest {
       return token ->
           Jwt.withTokenValue(token)
               .header("alg", "test")
-              .subject(token)
+              .subject(token.split("_")[0])
+              .claim("forge_idp", token.contains("_") ? token.split("_")[1] : "")
               .claim("email", token + "@example.test")
               .claim("email_verified", !token.equals("pending"))
               .build();
@@ -66,6 +67,7 @@ class IsolationTest {
               .run(
                   "--server.port=0",
                   "--forge.config.enabled=true",
+                  "--forge.sso.providers=company",
                   "--forge.payment-key=" + dev.apiforge.common.Grant.secret(),
                   "--spring.data.redis.port=" + redis.getMappedPort(6379),
                   "--forge.pepper=" + dev.apiforge.common.Grant.secret(),
@@ -238,6 +240,17 @@ class IsolationTest {
         call(200, "sam", "POST", a + path + "/state", "\"DEPRECATED\"");
         call(200, "sam", "POST", a + path + "/state", "\"RETIRED\"");
         assertEquals("[]", call(200, "bob", "GET", b + versions, ""));
+        String sso = "{\"provider\":\"company\"}";
+        call(403, "sam", "PUT", a + "/sso", sso);
+        call(400, "alice", "PUT", a + "/sso", sso);
+        call(400, "alice_other", "PUT", a + "/sso", sso.replace("company", "other"));
+        call(200, "alice_company", "PUT", a + "/sso", sso);
+        call(403, "alice", "GET", a + "/members", "");
+        call(403, "alice_other", "GET", a + "/apis", "");
+        call(403, "alice", "POST", a + "/accept", "\"" + UUID.randomUUID() + "\"");
+        call(200, "alice_company", "GET", a + "/members", "");
+        call(200, "alice_company", "PUT", a + "/sso", "{\"provider\":\"\"}");
+        assertTrue(call(200, "alice", "GET", a + "/audit", "").contains("sso"));
         base = base.replace("/api/v1/tenants", "");
         call(403, "alice", "GET", "/api/v1/admin/tenants", "");
         assertTrue(call(200, "", "GET", "/api/catalog" + a, "").equals("[]"));
