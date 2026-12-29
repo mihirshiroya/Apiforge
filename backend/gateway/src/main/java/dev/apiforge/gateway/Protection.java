@@ -100,88 +100,92 @@ class Protection implements GlobalFilter, Ordered {
     var req = exchange.getRequest();
     if (req.getHeaders().getContentLength() > policy.maxBytes())
       return Mono.error(new ResponseStatusException(PAYLOAD_TOO_LARGE));
-    return DataBufferUtils.join(req.getBody(), policy.maxBytes())
-        .map(
-            buffer -> {
-              try {
-                byte[] bytes = new byte[buffer.readableByteCount()];
-                buffer.read(bytes);
-                return bytes;
-              } finally {
-                DataBufferUtils.release(buffer);
-              }
-            })
-        .defaultIfEmpty(new byte[0])
-        .onErrorMap(
-            DataBufferLimitException.class, e -> new ResponseStatusException(PAYLOAD_TOO_LARGE))
-        .flatMap(
-            body -> {
-              String time = Instant.now().toString();
-              String path =
-                  req.getURI().getRawPath()
-                      + (req.getURI().getRawQuery() == null
-                          ? ""
-                          : "?" + req.getURI().getRawQuery());
-              String text =
-                  String.join(
-                      "\n",
-                      version,
-                      req.getMethod().name(),
-                      path,
-                      time,
-                      req.getHeaders().getFirst("X-Request-ID"),
-                      sha(body));
-              String secret = signingKey;
-              if (secret.length() < 32 && !"mock.apiforge.test".equals(route.getUri().getHost()))
-                return Mono.error(new ResponseStatusException(SERVICE_UNAVAILABLE));
-              var signed =
-                  req.mutate()
-                      .headers(
-                          h -> {
-                            h.set("X-Forge-Time", time);
-                            h.set("X-Forge-Version", version);
-                            h.remove("X-Forge-Signature");
-                            if (secret.length() >= 32)
-                              h.set("X-Forge-Signature", Grant.digest(text, secret));
-                          })
-                      .build();
-              var replay =
-                  new ServerHttpRequestDecorator(signed) {
-                    public Flux<DataBuffer> getBody() {
-                      return body.length == 0
-                          ? Flux.empty()
-                          : Flux.defer(
-                              () -> Flux.just(exchange.getResponse().bufferFactory().wrap(body)));
-                    }
-                  };
-              Mono<Void> call =
-                  Mono.defer(() -> chain.filter(exchange.mutate().request(replay).build()));
-              if (exchange.getAttribute("stream") != null) return call;
-              if (Set.of("GET", "HEAD", "OPTIONS").contains(req.getMethod().name()))
-                call =
-                    call.retryWhen(
-                        Retry.max(1)
-                            .filter(
-                                e ->
-                                    e instanceof ConnectException
-                                        && !exchange.getResponse().isCommitted()));
-              return protect(
+    boolean grpc = exchange.getAttribute("grpc") != null;
+    Mono<byte[]> payload =
+        grpc
+            ? Mono.just(new byte[0])
+            : DataBufferUtils.join(req.getBody(), policy.maxBytes())
+                .map(
+                    buffer -> {
+                      try {
+                        byte[] bytes = new byte[buffer.readableByteCount()];
+                        buffer.read(bytes);
+                        return bytes;
+                      } finally {
+                        DataBufferUtils.release(buffer);
+                      }
+                    })
+                .defaultIfEmpty(new byte[0])
+                .onErrorMap(
+                    DataBufferLimitException.class,
+                    e -> new ResponseStatusException(PAYLOAD_TOO_LARGE));
+    return payload.flatMap(
+        body -> {
+          String time = Instant.now().toString();
+          String path =
+              req.getURI().getRawPath()
+                  + (req.getURI().getRawQuery() == null ? "" : "?" + req.getURI().getRawQuery());
+          String text =
+              String.join(
+                  "\n",
                   version,
-                  policy,
-                  call.then(
-                      Mono.defer(
-                          () -> {
-                            var type = exchange.getResponse().getHeaders().getContentType();
-                            if (type != null
-                                && org.springframework.http.MediaType.TEXT_EVENT_STREAM
-                                    .equalsTypeAndSubtype(type))
-                              return Mono.error(new ResponseStatusException(NOT_ACCEPTABLE));
-                            var status = exchange.getResponse().getStatusCode();
-                            return status != null && status.is5xxServerError()
-                                ? Mono.error(new ResponseStatusException(status))
-                                : Mono.empty();
-                          })));
-            });
+                  req.getMethod().name(),
+                  path,
+                  time,
+                  req.getHeaders().getFirst("X-Request-ID"),
+                  grpc ? "STREAMING" : sha(body));
+          String secret = signingKey;
+          if (secret.length() < 32 && !"mock.apiforge.test".equals(route.getUri().getHost()))
+            return Mono.error(new ResponseStatusException(SERVICE_UNAVAILABLE));
+          var signed =
+              req.mutate()
+                  .headers(
+                      h -> {
+                        h.set("X-Forge-Time", time);
+                        h.set("X-Forge-Version", version);
+                        h.remove("X-Forge-Signature");
+                        if (secret.length() >= 32)
+                          h.set("X-Forge-Signature", Grant.digest(text, secret));
+                      })
+                  .build();
+          var replay =
+              new ServerHttpRequestDecorator(signed) {
+                public Flux<DataBuffer> getBody() {
+                  return body.length == 0
+                      ? Flux.empty()
+                      : Flux.defer(
+                          () -> Flux.just(exchange.getResponse().bufferFactory().wrap(body)));
+                }
+              };
+          Mono<Void> call =
+              Mono.defer(
+                  () -> chain.filter(exchange.mutate().request(grpc ? signed : replay).build()));
+          if (exchange.getAttribute("stream") != null) return call;
+          if (Set.of("GET", "HEAD", "OPTIONS").contains(req.getMethod().name()))
+            call =
+                call.retryWhen(
+                    Retry.max(1)
+                        .filter(
+                            e ->
+                                e instanceof ConnectException
+                                    && !exchange.getResponse().isCommitted()));
+          return protect(
+              version,
+              policy,
+              call.then(
+                  Mono.defer(
+                      () -> {
+                        var type = exchange.getResponse().getHeaders().getContentType();
+                        if (type != null
+                            && org.springframework.http.MediaType.TEXT_EVENT_STREAM
+                                .equalsTypeAndSubtype(type))
+                          return Mono.error(new ResponseStatusException(NOT_ACCEPTABLE));
+                        var status = exchange.getResponse().getStatusCode();
+                        return status != null && status.is5xxServerError()
+                            ? Mono.error(new ResponseStatusException(status))
+                            : Mono.empty();
+                      })));
+        });
   }
 
   static String sha(byte[] bytes) {

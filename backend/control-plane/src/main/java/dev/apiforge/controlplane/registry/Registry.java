@@ -24,8 +24,12 @@ public class Registry {
   @org.springframework.beans.factory.annotation.Value("${forge.streams.enabled:false}")
   boolean streamsEnabled;
 
+  @org.springframework.beans.factory.annotation.Value("${forge.grpc.enabled:false}")
+  boolean grpcEnabled;
+
   boolean supported(dev.apiforge.common.Policy policy) {
     return policy.valid()
+        && (!policy.grpc() || grpcEnabled)
         && (!policy.ai() || aiEnabled)
         && (policy.streamSeconds() == 0 || streamsEnabled);
   }
@@ -123,8 +127,8 @@ public class Registry {
   public List<Map<String, Object>> versions(@PathVariable UUID tenant, @PathVariable UUID api) {
     publisher(tenant);
     return db.sql(
-            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable,? as ai_enabled, ? as streams_enabled from forge.versions where api_id=? order by major desc")
-        .params(configEnabled, aiEnabled, streamsEnabled, api)
+            "select id,major,state,upstream,operations::text,policy::text,revision,? as configurable,? as ai_enabled, ? as streams_enabled, ? as grpc_enabled from forge.versions where api_id=? order by major desc")
+        .params(configEnabled, aiEnabled, streamsEnabled, grpcEnabled, api)
         .query()
         .listOfRows();
   }

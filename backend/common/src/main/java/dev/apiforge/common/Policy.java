@@ -13,9 +13,11 @@ public record Policy(
     Integer weight,
     Integer cacheSeconds,
     Boolean ai,
-    Integer streamSeconds) {
+    Integer streamSeconds,
+    Boolean grpc) {
   public Policy {
     if (streamSeconds == null) streamSeconds = 0;
+    if (grpc == null) grpc = false;
     if (ai == null) ai = false;
     if (weight == null) weight = 0;
     if (cacheSeconds == null) cacheSeconds = 0;
@@ -28,7 +30,7 @@ public record Policy(
       String origin,
       List<String> allow,
       List<String> deny) {
-    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0, 0, false, 0);
+    this(timeoutMs, maxBytes, concurrency, origin, allow, deny, null, 0, 0, false, 0, false);
   }
 
   private boolean validCanary() {

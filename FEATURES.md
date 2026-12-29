@@ -83,7 +83,7 @@ GET /api/v1/tenants/{tenant}/analytics/anomalies?minimum=50&factor=3 returns up 
 These release numbers continue the PRD's GW-09 and ADV-06 requirements. Each capability needs an operator switch, publisher controls, deployment through existing version policies and a live gateway test.
 
 - [x] 22. Proxy authenticated WebSocket upgrades and incremental SSE with bounded lifetimes and resume headers.
-- [ ] 23. Route native gRPC over HTTP/2, preserve binary messages, metadata and final RPC status.
+- [x] 23. Route native gRPC over HTTP/2, preserve binary messages, metadata and final RPC status.
 - [ ] 24. Load trusted custom gateway filters, validate ordered selections and enforce them before forwarding.
 
 ### Research
@@ -99,3 +99,16 @@ Set FORGE_STREAMS_ENABLED=true on the gateway and control plane (included in ./d
 Use a live key in X-API-Key. The console provides a WebSocket client example and a stoppable SSE reader with Last-Event-ID support. Use a WebSocket client with custom header support. Keep keys out of URLs. Use TLS in production and configure the ingress to forward WebSocket upgrades, disable buffering and allow the desired connection lifetime. Use the gateway endpoint directly for WebSockets.
 
 For a local SSE route, run `curl -N -H "Host: $TENANT.localhost" -H "X-API-Key: $KEY" -H "Accept: text/event-stream" http://127.0.0.1:8081/feed/v1/events`. Reconnect with the last received ID if the provider supports replay.
+
+### 23. Native gRPC
+
+Enable FORGE_GRPC_ENABLED=true on both services (included in ./dev). The gateway accepts HTTP/2 with prior knowledge on the local plaintext listener. Terminate public TLS at an HTTP/2-capable ingress and preserve authority, trailers, streaming and cancellation to the gateway. Use HTTPS upstreams for TLS with ALPN. HTTP selects h2c for trusted test environments.
+
+Register each method as a POST operation in OpenAPI, for example /demo.Echo/Unary. Enable Native gRPC in Gateway policy and subscribe with POST access. Use a live key. The client's authority selects the tenant. The x-forge-api metadata value selects the API slug and major version. The upstream receives the method path, custom metadata and gateway signature. The selector, cookies and client credentials are stripped.
+
+```sh
+grpcurl -plaintext -authority "$TENANT.localhost" -H "x-api-key: $KEY" \
+  -H "x-forge-api: rpc/v1" -proto service.proto -d '{}' 127.0.0.1:8081 demo.Echo/Unary
+```
+
+Provide your own schema and payload. Unary, client streaming, server streaming and bidirectional calls share the policy timeout and total request byte limit including message framing. Calls consume one request each. HTTP metering records the transport status. Clients receive RPC status and messages through gRPC metadata. Streaming signatures use the literal STREAMING in place of a body digest. They authenticate the signed request fields only, so use TLS to protect message contents. gRPC-Web and automatic schema discovery are outside this release.

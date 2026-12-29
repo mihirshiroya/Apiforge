@@ -22,6 +22,13 @@ class Streams implements GlobalFilter, Ordered {
   }
 
   public Mono<Void> filter(ServerWebExchange ex, GatewayFilterChain chain) {
+    if (ex.getAttribute("grpc") != null) {
+      Route route = ex.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
+      if (!((Policy) route.getMetadata().get("policy")).grpc()
+          || "mock.apiforge.test".equals(route.getUri().getHost()))
+        return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN));
+      return chain.filter(ex);
+    }
     var req = ex.getRequest();
     var headers = req.getHeaders();
     boolean upgrade = headers.getUpgrade() != null;

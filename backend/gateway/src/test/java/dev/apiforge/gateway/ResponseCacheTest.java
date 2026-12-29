@@ -43,7 +43,18 @@ class ResponseCacheTest {
   String call(String key, int revision, String query, HttpMethod method) {
     var policy =
         new dev.apiforge.common.Policy(
-            200, 1000, 10, "", java.util.List.of(), java.util.List.of(), null, 0, 10, false, 0);
+            200,
+            1000,
+            10,
+            "",
+            java.util.List.of(),
+            java.util.List.of(),
+            null,
+            0,
+            10,
+            false,
+            0,
+            false);
     var route =
         org.springframework.cloud.gateway.route.Route.async()
             .id("test")

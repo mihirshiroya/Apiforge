@@ -58,7 +58,8 @@ class AiUsage implements GlobalFilter, Ordered {
   }
 
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-    if (exchange.getAttribute("stream") != null) return chain.filter(exchange);
+    if (exchange.getAttribute("grpc") != null || exchange.getAttribute("stream") != null)
+      return chain.filter(exchange);
     Route route = exchange.getRequiredAttribute(GATEWAY_ROUTE_ATTR);
     if (!((Policy) route.getMetadata().get("policy")).ai()) return chain.filter(exchange);
     exchange.getAttributes().put("aiUsage", MISSING);

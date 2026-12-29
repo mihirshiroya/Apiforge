@@ -95,6 +95,25 @@ export function Console({ tenant, api }: { tenant: string; api: Docs }) {
           JSON.stringify(url) +
           ', headers={"X-API-Key": key})'}
       </pre>
+      {method === "POST" &&
+        /^\/[A-Za-z_][A-Za-z0-9_.]*\/[A-Za-z_][A-Za-z0-9_]*$/.test(path) && (
+          <details>
+            <summary>Native gRPC client</summary>
+            <p>
+              For gRPC-enabled versions, supply your service definition and
+              replace the sample request data. This example uses the local
+              gateway.
+            </p>
+            <pre>
+              {"grpcurl -plaintext -authority " +
+                tenant +
+                '.localhost -H "x-api-key: $API_KEY" -H "x-forge-api: ' +
+                prefix.slice(1) +
+                "\" -proto service.proto -d '{}' 127.0.0.1:8081 " +
+                path.slice(1)}
+            </pre>
+          </details>
+        )}
       <form
         key={op}
         onSubmit={async (e) => {

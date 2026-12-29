@@ -110,4 +110,4 @@ The CI suite covers tenant separation, replay-safe metering, invoicing and the l
 
 See the [feature checklist and research](FEATURES.md) for the next gateway and portal workflows.
 
-The [advanced gateway checklist](FEATURES.md#advanced-gateway-checklist) covers operator flags, publisher settings and clients. For the full local suite, install Python dependencies with `python3 -m pip install playwright==1.56.0 websockets==16.0` and run `FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check` with Chrome or Chromium available. Protocol tests use Redis database 14 and a separate loopback-only test gateway. The production jar excludes the test transport.
+The [advanced gateway checklist](FEATURES.md#advanced-gateway-checklist) covers operator flags, publisher settings and clients. For the full local suite, install Python dependencies with `python3 -m pip install playwright==1.56.0 websockets==16.0 grpcio==1.76.0` and run `FORGE_BROKER_DEMO=1 FORGE_JOURNEY=1 ./dev --check` with Chrome or Chromium available. Protocol tests use Redis database 14 and a separate loopback-only test gateway. The production jar excludes the test transport.

@@ -63,8 +63,8 @@ class Events implements GlobalFilter, Ordered {
         .doOnError(error -> record(exchange, start, error))
         .doOnCancel(
             () -> {
-              if (exchange.getAttribute("stream") != null && exchange.getResponse().isCommitted())
-                record(exchange, start, null);
+              if ((exchange.getAttribute("stream") != null || exchange.getAttribute("grpc") != null)
+                  && exchange.getResponse().isCommitted()) record(exchange, start, null);
             });
   }
 

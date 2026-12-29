@@ -1,4 +1,8 @@
 """Use an isolated test gateway and Redis database with real wire clients."""
+import grpc
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from concurrent.futures import ThreadPoolExecutor
 import glob
 import hmac
 import http.client
@@ -30,13 +34,13 @@ def redis(*args):
     ).strip()
 
 
-def publish(stack, slug, port, operations, **settings):
+def publish(stack, slug, port, operations, scheme="http", **settings):
     version = str(uuid.uuid4())
     secret = secrets.token_hex(22)
-    policy = dict(timeoutMs=500, concurrency=8, maxBytes=65536, origin="", allow=[],
+    policy = dict(timeoutMs=settings.pop("timeoutMs",500), concurrency=8, maxBytes=65536, origin="", allow=[],
                   deny=[], cacheSeconds=60, **settings)
     route = dict(tenant=tenant, id=version, slug=slug, major=1, state="PUBLISHED",
-                 upstream=f"http://93.184.216.34:{port}", operations=operations,
+                 upstream=f"{scheme}://93.184.216.34:{port}", operations=operations,
                  revision=1, policy=policy)
     grant = dict(tenant=tenant, version=version, subscription=version, environment="live",
                  methods="GET,POST", rate=20, burst=30, quota=100, soft=False,
@@ -75,18 +79,19 @@ class Events(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"data: done\n\n")
 
 
-def gateway(stack, ports):
+def gateway(stack, ports, trust):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     process = subprocess.Popen([
-        "java", "-Dloader.path=" + os.path.abspath("backend/gateway/target/test-classes"),
+        "java", "-Djavax.net.ssl.trustStore=" + str(trust),
+        "-Djavax.net.ssl.trustStorePassword=fixture", "-Dloader.path=" + os.path.abspath("backend/gateway/target/test-classes"),
         "-Dloader.main=dev.apiforge.gateway.WireHarness", "-cp",
         glob.glob("backend/gateway/target/gateway-*.jar")[0],
         "org.springframework.boot.loader.launch.PropertiesLauncher", *map(str, ports),
     ], env=dict(os.environ, SERVER_PORT=str(port), SPRING_DATA_REDIS_DATABASE="14",
                 FORGE_PEPPER=pepper, FORGE_SIGNING_KEY=secrets.token_hex(32),
-                FORGE_STREAMS_ENABLED="true", FORGE_CACHE_ENABLED="true",
+                FORGE_GRPC_ENABLED="true", FORGE_STREAMS_ENABLED="true", FORGE_CACHE_ENABLED="true",
                 SPRING_KAFKA_LISTENER_AUTO_STARTUP="false"))
     stack.callback(process.wait, timeout=35)
     stack.callback(process.terminate)
@@ -105,6 +110,90 @@ def gateway(stack, ports):
     raise AssertionError("Gateway failed to start")
 
 
+def rpc_server(stack):
+    folder = Path(stack.enter_context(TemporaryDirectory()))
+    cert, key, trust = folder / "cert.pem", folder / "key.pem", folder / "trust.p12"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=wire.test", "-addext", "subjectAltName=IP:93.184.216.34",
+                    "-keyout", key, "-out", cert], stderr=subprocess.PIPE, check=True)
+    subprocess.run(["keytool", "-importcert", "-noprompt", "-file", cert, "-keystore",
+                    trust, "-storepass", "fixture"], check=True)
+
+    def echo(request, context):
+        meta = dict(context.invocation_metadata())
+        assert "x-api-key" not in meta and "x-forge-api" not in meta
+        assert meta["x-tenant-data"] == "test" and meta["x-forge-signature"]
+        if request == b"denied":
+            context.abort(grpc.StatusCode.PERMISSION_DENIED, "not allowed")
+        context.send_initial_metadata((("x-initial", "yes"),))
+        context.set_trailing_metadata((("x-final", "ok"),))
+        return request
+
+    def chat(messages, context):
+        for message in messages:
+            yield message
+
+    server = grpc.server(ThreadPoolExecutor(max_workers=4))
+    server.add_generic_rpc_handlers((grpc.method_handlers_generic_handler("demo.Echo", {
+        "Unary": grpc.unary_unary_rpc_method_handler(echo),
+        "Chat": grpc.stream_stream_rpc_method_handler(chat),
+        "Collect": grpc.stream_unary_rpc_method_handler(lambda it, ctx: b"".join(it)),
+        "List": grpc.unary_stream_rpc_method_handler(lambda msg, ctx: iter([msg, msg])) ,
+    }),))
+    port = server.add_insecure_port("127.0.0.1:0")
+    credentials = grpc.ssl_server_credentials([(key.read_bytes(), cert.read_bytes())])
+    secure = server.add_secure_port("127.0.0.1:0", credentials)
+    server.start()
+    stack.callback(server.stop, 0)
+    return port, secure, trust
+
+
+def check_rpc(port, key, disabled, secure):
+    with grpc.insecure_channel(f"127.0.0.1:{port}",
+                               options=(("grpc.default_authority", host),)) as channel:
+        unary = channel.unary_unary("/demo.Echo/Unary")
+        metadata = (("x-api-key", key), ("x-forge-api", "rpc/v1"), ("x-tenant-data", "test"))
+        value = b"\x00\xff" * 16000
+        result, call = unary.with_call(value, metadata=metadata, timeout=5)
+        assert result == value
+        secure_meta = (("x-api-key", secure), ("x-forge-api", "secure/v1"), ("x-tenant-data", "test"))
+        assert unary(b"tls", metadata=secure_meta, timeout=5) == b"tls"
+        assert dict(call.initial_metadata())["x-initial"] == "yes"
+        assert dict(call.trailing_metadata())["x-final"] == "ok"
+        collect = channel.stream_unary("/demo.Echo/Collect")
+        assert collect(iter([b"one", b"two"]), metadata=metadata, timeout=4) == b"onetwo"
+        responses = channel.unary_stream("/demo.Echo/List")
+        assert list(responses(b"item", metadata=metadata, timeout=4)) == [b"item", b"item"]
+        for request, headers, expected in [
+            (b"x"*66000, metadata, grpc.StatusCode.RESOURCE_EXHAUSTED),
+            (b"bad", metadata[:1], grpc.StatusCode.INVALID_ARGUMENT),
+            (b"denied", metadata, grpc.StatusCode.PERMISSION_DENIED),
+            (b"bad", metadata[1:], grpc.StatusCode.UNAUTHENTICATED),
+            (b"bad", (("x-api-key", disabled), ("x-forge-api", "off/v1")),
+             grpc.StatusCode.PERMISSION_DENIED),
+        ]:
+            try:
+                unary(request, metadata=headers, timeout=4)
+                raise AssertionError("RPC unexpectedly succeeded")
+            except grpc.RpcError as error:
+                assert error.code() == expected, error
+                if request == b"denied":
+                    assert error.details() == "not allowed"
+
+        proceed = threading.Event()
+
+        def messages():
+            yield b"first"
+            assert proceed.wait(3)
+            yield b"second"
+
+        calls = channel.stream_stream("/demo.Echo/Chat")(messages(), metadata=metadata, timeout=5)
+        assert next(calls) == b"first"
+        proceed.set()
+        assert list(calls) == [b"second"]
+        print("gRPC binary, metadata, status, authentication and duplex checks passed")
+
+
 def run():
     with ExitStack() as stack:
         ws = stack.enter_context(serve(echo, "127.0.0.1", 0))
@@ -114,9 +203,15 @@ def run():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         stack.callback(server.shutdown)
         key = publish(stack, "socket", socket_port, ["GET /echo"], streamSeconds=10)
-        off = publish(stack, "off", socket_port, ["GET /echo"])
+        off = publish(stack, "off", socket_port, ["GET /echo", "POST /demo.Echo/Unary"])
         events = publish(stack, "feed", server.server_port, ["GET /events"], streamSeconds=10)
-        port = gateway(stack, [socket_port, server.server_port])
+        rpc, secure, trust = rpc_server(stack)
+        secure_key = publish(stack, "secure", secure, ["POST /demo.Echo/Unary"],
+                             scheme="https", grpc=True, timeoutMs=4500)
+        rpc_key = publish(stack, "rpc", rpc, ["POST /demo.Echo/" + m for m in ("Unary","Chat","Collect","List")],
+                          grpc=True, timeoutMs=4500)
+        port = gateway(stack, [socket_port, server.server_port, rpc, secure], trust)
+        check_rpc(port, rpc_key, off, secure_key)
 
         def open_socket(slug, credential):
             return connect(f"ws://{host}:{port}/{slug}/v1/echo", sock=socket.create_connection(("127.0.0.1", port)),

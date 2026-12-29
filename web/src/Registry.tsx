@@ -7,6 +7,7 @@ type Version = {
   configurable: boolean;
   ai_enabled: boolean;
   streams_enabled: boolean;
+  grpc_enabled: boolean;
   policy?: string;
   id: string;
   state: string;
@@ -382,6 +383,9 @@ function PolicyEditor({
             canary: data.get("canary"),
             weight: Number(data.get("weight")),
             ai: version.ai_enabled ? data.has("ai") : Boolean(policy.ai),
+            grpc: version.grpc_enabled
+              ? data.has("grpc")
+              : Boolean(policy.grpc),
             streamSeconds: Number(
               data.get("streamSeconds") ?? policy.streamSeconds ?? 0,
             ),
@@ -447,24 +451,35 @@ function PolicyEditor({
             defaultValue={policy.weight ?? 0}
           />
         </label>
+        {version.grpc_enabled && (
+          <label>
+            <input name="grpc" type="checkbox" defaultChecked={policy.grpc} />{" "}
+            Native gRPC over HTTP/2
+            <small>
+              Publish POST /package.Service/Method. Clients send x-forge-api
+              with the API slug and version, such as orders/v1. Timeout and body
+              limits apply to the entire call.
+            </small>
+          </label>
+        )}
+        {version.streams_enabled && (
+          <label>
+            WebSocket and SSE lifetime (seconds)
+            <input
+              name="streamSeconds"
+              type="number"
+              min="0"
+              max="86400"
+              defaultValue={policy.streamSeconds ?? 0}
+            />
+            <small>
+              Zero disables streams. Use a GET operation with a WebSocket
+              upgrade or Accept: text/event-stream. Send credentials in headers.
+              One request per connection.
+            </small>
+          </label>
+        )}
         <label>
-          {version.streams_enabled && (
-            <label>
-              WebSocket and SSE lifetime (seconds)
-              <input
-                name="streamSeconds"
-                type="number"
-                min="0"
-                max="86400"
-                defaultValue={policy.streamSeconds ?? 0}
-              />
-              <small>
-                Zero disables streams. Use a GET operation with a WebSocket
-                upgrade or Accept: text/event-stream. Send credentials in
-                headers. One request per connection.
-              </small>
-            </label>
-          )}
           {version.ai_enabled && (
             <>
               <input name="ai" type="checkbox" defaultChecked={policy.ai} />{" "}
