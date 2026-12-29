@@ -14,7 +14,7 @@ The first launch added JWT and weighted routing. This increment follows the next
 - [x] 15. Per-version GET caching, bounded freshness, bypass, invalidation and hit diagnostics.
 - [x] 16. Declarative gateway policies with JSON export, validation, change preview and guarded apply.
 - [x] 17. Sandbox responses from OpenAPI examples, scenario selection and error simulation.
-- [ ] 18. Portable Postman collections, reusable URL parameters and interactive query parameters.
+- [x] 18. Portable Postman collections, reusable URL parameters and interactive query parameters.
 
 ## Response caching
 
@@ -35,3 +35,9 @@ With FORGE_DEMO=true on the local gateway, import a new version with upstream ht
 Select a scenario in Documentation and console or set X-Forge-Example to a status and name such as 404.missing. Automatic mode chooses the first success in lexical order, then falls back to path echo if none exists. Explicit scenarios bypass caching. The local fixture reserves /pets/fault for circuit tests.
 
 Run FORGE_JOURNEY=1 ./dev --check with Python Playwright and Chromium or Google Chrome installed. This creates a disposable local account and workspace, verifies its email with Mailpit, previews and deploys a policy, subscribes, issues a test key and checks JSON, a cache hit with a new request ID and a 404 example. Use a disposable Compose environment since the account and demo records persist.
+
+## Request collections
+
+Open Documentation and console in the workspace catalog. Add up to 20 query parameters. Duplicate names, empty values and ordering are preserved. Values are URL-encoded and cleared after sending. Keep secrets out of URLs.
+
+Export Postman collection downloads a v2.1 JSON file for the gateway-compatible operations with simple path parameters. It includes automatic and named sandbox requests. Import it into Postman, review baseUrl, set apiKey privately and fill in path variables such as path_id. Supply any request body and query parameters in Postman. Credentials, example bodies and typed inputs are excluded. The browser journey downloads the file and exercises an exported error scenario against the gateway.

@@ -136,3 +136,22 @@ button:disabled {
 article > div {
   min-width: 0;
 }
+.query {
+  min-width: 0;
+  border: 1px solid #394c61;
+  border-radius: 8px;
+}
+.query div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.query input {
+  min-width: 0;
+  flex: 1 1 120px;
+}
+.query div button {
+  color: inherit;
+  background: transparent;
+}

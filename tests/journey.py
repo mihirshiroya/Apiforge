@@ -80,4 +80,28 @@ with sync_playwright() as p:
     assert hit.headers.get("x-forge-cache") == "HIT"
     assert hit.headers["x-request-id"] != response.headers["x-request-id"]
     assert send("404.missing", 404).json()["message"] == "Pet not found"
+    button("Add parameter").click()
+    page.get_by_label("Parameter name 1").fill("tag")
+    page.get_by_label("Parameter value 1").fill("red & blue")
+    query = send("", 200)
+    assert query.url.endswith("?tag=red+%26+blue")
+    assert query.headers.get("x-forge-cache") == "MISS"
+    with page.expect_download() as download:
+        button("Export Postman collection").click()
+    raw = download.value.path().read_text()
+    assert key not in raw and "Milo" not in raw
+    doc = json.loads(raw)
+    variables = {item["key"]: item["value"] for item in doc["variable"]}
+    assert variables["apiKey"] == "" and variables["path_id"] == ""
+    tenant = page.get_by_label("Current workspace").input_value()
+    assert variables["baseUrl"] == f"http://{tenant}.localhost:8081/directory/v1"
+    assert len(doc["item"]) == 3
+    scenario = next(i["request"] for i in doc["item"] if i["name"].endswith("404.missing"))
+    headers = {h["key"]: h["value"].replace("{{apiKey}}", key) for h in scenario["header"]}
+    headers["Host"] = tenant + ".localhost"
+    url = scenario["url"].replace("{{baseUrl}}", variables["baseUrl"]).replace("{{path_id}}", "7")
+    assert url == variables["baseUrl"] + "/pets/7"
+    time.sleep(1)
+    result = page.request.get(url.replace(tenant + ".localhost", "127.0.0.1"), headers=headers)
+    assert result.status == 404 and result.json()["message"] == "Pet not found"
     browser.close()
