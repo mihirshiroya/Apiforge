@@ -1,4 +1,5 @@
 {
+  "loginTheme":"apiforge",
   "realm": "company",
   "enabled": true,
   "attributes": {

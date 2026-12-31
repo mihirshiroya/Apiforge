@@ -39,7 +39,7 @@ export function Billing({
     void refresh();
   }, [base]);
   return (
-    <details>
+    <details id="billing">
       <summary>Invoices and revenue</summary>
       <p>
         {error ||

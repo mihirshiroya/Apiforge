@@ -65,7 +65,7 @@ export function Registry({
   }, [api, path, send]);
   return (
     <>
-      <h2>API registry</h2>
+      <h2 id="registry">API registry</h2>
       <p role="status">{message}</p>
       <details open={!apis.length}>
         <summary>Register an API</summary>

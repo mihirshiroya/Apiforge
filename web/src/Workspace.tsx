@@ -1,3 +1,4 @@
+import { useLocation, Link } from "react-router-dom";
 import { Spikes } from "./Spikes";
 import { seed, Checklist } from "./Demo";
 import { Admin } from "./Admin";
@@ -61,6 +62,19 @@ export function Workspace() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [id, select] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
+  const hash = useLocation().hash.slice(1);
+  const panel = [
+    "apps",
+    "subscriptions",
+    "keys",
+    "billing",
+    "registry",
+    "logs",
+    "analytics",
+    "members",
+  ].includes(hash)
+    ? hash
+    : "";
   const [message, show] = useState("");
   const [invitation] = useState(() =>
     typeof window !== "undefined"
@@ -122,7 +136,54 @@ export function Workspace() {
   }, [id, owner]);
   return (
     <>
-      <h1>Workspace</h1>
+      <div className="workspace-title">
+        <div>
+          <h1>
+            {panel
+              ? (
+                  {
+                    registry: "API management",
+                    apps: "Developer portal",
+                    keys: "Key management",
+                    analytics: "Traffic overview",
+                    subscriptions: "Plan management",
+                    logs: "Traffic investigation",
+                    members: "Team & access",
+                    billing: "Billing",
+                  } as Record<string, string>
+                )[panel]
+              : "Workspace"}
+          </h1>
+          {panel && signed && id && (
+            <Link to="/workspace">← All workspace tools</Link>
+          )}
+        </div>
+        {signed && (
+          <div className="actions">
+            {" "}
+            {teams.length ? (
+              <select
+                aria-label="Current workspace"
+                value={id}
+                onChange={(e) => select(e.target.value)}
+              >
+                {teams.map((t) => (
+                  <option key={t.tenant_id} value={t.tenant_id}>
+                    {t.name} · {t.role}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p>No workspaces yet.</p>
+            )}
+            <button
+              onClick={() => auth.logout({ redirectUri: location.origin })}
+            >
+              Sign out
+            </button>
+          </div>
+        )}
+      </div>
       {signed &&
         auth.tokenParsed?.scope?.split(" ").includes("platform-admin") && (
           <Admin
@@ -153,78 +214,70 @@ export function Workspace() {
       <p role="status">{message}</p>
       {signed === false && (
         <>
-          <p>Sign in or register with a verified email.</p>
-          {providers.map((alias) => (
-            <button
-              key={alias}
-              onClick={() =>
-                auth.login({ idpHint: alias, redirectUri: location.href })
-              }
-            >
-              Sign in with {alias}
+          <section className="signin">
+            <h2>Access your workspace</h2>
+            <p>Sign in or register with a verified email.</p>
+            {providers.map((alias) => (
+              <button
+                key={alias}
+                onClick={() =>
+                  auth.login({ idpHint: alias, redirectUri: location.href })
+                }
+              >
+                Sign in with {alias}
+              </button>
+            ))}
+            <button onClick={() => auth.login({ redirectUri: location.href })}>
+              Sign in
             </button>
-          ))}
-          <button onClick={() => auth.login({ redirectUri: location.href })}>
-            Sign in
-          </button>
+          </section>
         </>
       )}
       {signed && (
         <>
-          <button onClick={() => auth.logout({ redirectUri: location.origin })}>
-            Sign out
-          </button>
-          <Checklist />
-          {import.meta.env.DEV && (
-            <button
-              disabled={message === "Working…"}
-              onClick={() => void run(async () => refresh(await seed(request)))}
+          <div hidden={Boolean(panel && id)}>
+            <Checklist />
+            {import.meta.env.DEV && (
+              <button
+                disabled={message === "Working…"}
+                onClick={() =>
+                  void run(async () => refresh(await seed(request)))
+                }
+              >
+                Create demo workspace
+              </button>
+            )}
+            {invitation && (
+              <button
+                onClick={() =>
+                  run(async () => {
+                    await request(
+                      "/" + invitation[1] + "/accept",
+                      invitation[2],
+                    );
+                    location.replace("/workspace");
+                  })
+                }
+              >
+                Accept invitation
+              </button>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = new FormData(e.currentTarget).get("name");
+                void run(async () => refresh(await request("", { name })));
+              }}
             >
-              Create demo workspace
-            </button>
-          )}
-          {invitation && (
-            <button
-              onClick={() =>
-                run(async () => {
-                  await request("/" + invitation[1] + "/accept", invitation[2]);
-                  location.replace("/workspace");
-                })
-              }
-            >
-              Accept invitation
-            </button>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const name = new FormData(e.currentTarget).get("name");
-              void run(async () => refresh(await request("", { name })));
-            }}
-          >
-            <input
-              name="name"
-              placeholder="Workspace name"
-              required
-              maxLength={100}
-            />
-            <button>Create workspace</button>
-          </form>
-          {teams.length ? (
-            <select
-              aria-label="Current workspace"
-              value={id}
-              onChange={(e) => select(e.target.value)}
-            >
-              {teams.map((t) => (
-                <option key={t.tenant_id} value={t.tenant_id}>
-                  {t.name} · {t.role}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p>No workspaces yet.</p>
-          )}
+              <input
+                name="name"
+                placeholder="Workspace name"
+                required
+                maxLength={100}
+              />
+              <button>Create workspace</button>
+            </form>
+          </div>
           {locked ? (
             <p role="alert">
               This workspace requires {team?.sso_provider}. Sign out and sign in
@@ -232,54 +285,58 @@ export function Workspace() {
             </p>
           ) : (
             <>
-              {owner && (providers.length > 0 || team?.sso_provider) && (
-                <details>
-                  <summary>Workspace single sign-on</summary>
-                  <p>Required provider · {team?.sso_provider || "None"}</p>
-                  <p>
-                    Members must use this provider for workspace access.
-                    Existing gateway keys remain active.
-                  </p>
-                  {team?.sso_provider || providers.includes(provider) ? (
-                    <button
-                      onClick={() => {
-                        const value = team?.sso_provider ? "" : provider;
-                        if (
-                          confirm(
-                            value
-                              ? "Require " + value + " for all members?"
-                              : "Allow all sign-in methods again?",
-                          )
-                        )
-                          void run(async () => {
-                            await request(
-                              "/" + id + "/sso",
-                              { provider: value },
-                              "PUT",
-                            );
-                            await refresh(id);
-                          });
-                      }}
-                    >
-                      {team?.sso_provider
-                        ? "Remove SSO requirement"
-                        : "Require " + provider}
-                    </button>
-                  ) : (
+              {!panel &&
+                owner &&
+                (providers.length > 0 || team?.sso_provider) && (
+                  <details>
+                    <summary>Workspace single sign-on</summary>
+                    <p>Required provider · {team?.sso_provider || "None"}</p>
                     <p>
-                      Sign in through an approved provider before enabling
-                      enforcement.
+                      Members must use this provider for workspace access.
+                      Existing gateway keys remain active.
                     </p>
-                  )}
-                </details>
-              )}
-              {(owner ||
-                teams.find((t) => t.tenant_id === id)?.role ===
-                  "PUBLISHER") && (
-                <Registry tenant={id} key={"registry-" + id} send={request} />
-              )}
+                    {team?.sso_provider || providers.includes(provider) ? (
+                      <button
+                        onClick={() => {
+                          const value = team?.sso_provider ? "" : provider;
+                          if (
+                            confirm(
+                              value
+                                ? "Require " + value + " for all members?"
+                                : "Allow all sign-in methods again?",
+                            )
+                          )
+                            void run(async () => {
+                              await request(
+                                "/" + id + "/sso",
+                                { provider: value },
+                                "PUT",
+                              );
+                              await refresh(id);
+                            });
+                        }}
+                      >
+                        {team?.sso_provider
+                          ? "Remove SSO requirement"
+                          : "Require " + provider}
+                      </button>
+                    ) : (
+                      <p>
+                        Sign in through an approved provider before enabling
+                        enforcement.
+                      </p>
+                    )}
+                  </details>
+                )}
+              {(!panel || panel === "registry") &&
+                (owner ||
+                  teams.find((t) => t.tenant_id === id)?.role ===
+                    "PUBLISHER") && (
+                  <Registry tenant={id} key={"registry-" + id} send={request} />
+                )}
               {id && (
                 <Access
+                  panel={panel}
                   tenant={id}
                   key={"access-" + id}
                   send={request}
@@ -289,7 +346,8 @@ export function Workspace() {
                   }
                 />
               )}
-              {id &&
+              {(!panel || panel === "logs") &&
+                id &&
                 teams.find((t) => t.tenant_id === id)?.role !== "DEVELOPER" && (
                   <>
                     {team?.anomalies_enabled && (
@@ -298,14 +356,25 @@ export function Workspace() {
                     <Logs tenant={id} key={"logs-" + id} send={request} />
                   </>
                 )}
-              {id && (
+              {(!panel || panel === "analytics") && id && (
                 <Suspense fallback={<p>Loading charts…</p>}>
                   <Analytics key={id} tenant={id} send={request} />
                 </Suspense>
               )}
-              {owner && (
+              {panel &&
+                id &&
+                ((panel === "members" && !owner) ||
+                  (panel === "registry" &&
+                    !owner &&
+                    team?.role !== "PUBLISHER") ||
+                  (panel === "logs" && team?.role === "DEVELOPER")) && (
+                  <p role="alert">
+                    Your current role does not include this view.
+                  </p>
+                )}
+              {(!panel || panel === "members") && owner && (
                 <>
-                  <h2>Members</h2>
+                  <h2 id="members">Members</h2>
                   <button
                     onClick={() =>
                       run(async () =>

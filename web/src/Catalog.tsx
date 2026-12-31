@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import { Console } from "./Console";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -36,26 +37,47 @@ export function Catalog() {
       });
     return () => controller.abort();
   }, [tenant]);
+  if (!tenant)
+    return (
+      <div className="catalog-start">
+        <h1>API catalog</h1>
+        <section className="signin">
+          <BookOpen />
+          <h2>Choose a workspace</h2>
+          <p>
+            Enter a workspace ID to browse published APIs, compare plans and try
+            requests.
+          </p>
+          <form>
+            <input
+              aria-label="Workspace ID"
+              required
+              name="tenant"
+              placeholder="Workspace ID"
+            />
+            <button>Open catalog</button>
+          </form>
+          <Link to="/workspace">Sign in to manage your apps →</Link>
+        </section>
+      </div>
+    );
   return (
     <>
       <h1>API catalog</h1>
-      {tenant && (
-        <a href={"/api/catalog/" + encodeURIComponent(tenant) + "/changes"}>
-          Release history
-        </a>
-      )}
-      {tenant ? (
+      <div className="catalog-search">
         <input
           placeholder="Search APIs"
           type="search"
           onChange={(e) => search(e.target.value)}
         />
-      ) : (
-        <form>
-          <input required name="tenant" placeholder="Workspace ID" />
-          <button>Open catalog</button>
-        </form>
-      )}
+        <a href={"/api/catalog/" + encodeURIComponent(tenant) + "/changes"}>
+          Release history →
+        </a>
+      </div>
+      {list.length > 0 &&
+        !list.some((x) =>
+          x.name.toLowerCase().includes(query.toLowerCase()),
+        ) && <p>No matching APIs.</p>}
       {status ? (
         <p>{status}</p>
       ) : list.length ? (
@@ -68,14 +90,14 @@ export function Catalog() {
                   {entry.name} · /{entry.slug}/v{entry.major}
                 </strong>
                 <p>{entry.description}</p>
-                {tenant && <Console api={entry} tenant={tenant} />}
+                <Console api={entry} tenant={tenant} />
               </div>
               <Link to="/workspace">{entry.plan} · Subscribe</Link>
             </article>
           ))
       ) : (
         <section>
-          <h2>{tenant ? "No published APIs yet" : "Choose a workspace"}</h2>
+          <h2>No published APIs yet</h2>
           <Link to="/workspace">Sign in to manage your apps</Link>
         </section>
       )}

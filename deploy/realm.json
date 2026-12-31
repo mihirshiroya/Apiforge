@@ -1,4 +1,5 @@
 {
+  "loginTheme":"apiforge","displayName":"APIForge",
   "realm":"forge","enabled":true,"registrationAllowed":true,"loginWithEmailAllowed":true,
   "registrationEmailAsUsername":true,"verifyEmail":true,"resetPasswordAllowed":true,
   "smtpServer":{"host":"mail","port":"1025","from":"account@forge.test"},

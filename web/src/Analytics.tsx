@@ -60,7 +60,31 @@ export default function Analytics({
   }
   return (
     <>
-      <h2>Usage analytics</h2>
+      <h2 id="analytics">Usage analytics</h2>
+      {rows.length > 0 && group === "TIME" && (
+        <div className="totals">
+          {["Requests", "Errors", "Success rate"].map((label, i) => {
+            const requests = rows.reduce((n, r) => n + r.requests, 0),
+              errors = rows.reduce((n, r) => n + r.errors, 0);
+            return (
+              <section key={label}>
+                {label}
+                <div className="stat">
+                  {
+                    [
+                      requests.toLocaleString(),
+                      errors.toLocaleString(),
+                      requests
+                        ? ((1 - errors / requests) * 100).toFixed(2) + "%"
+                        : "—",
+                    ][i]
+                  }
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
       <select
         aria-label="Time period"
         value={days}
@@ -90,16 +114,16 @@ export default function Analytics({
             <XAxis dataKey="label" minTickGap={50} />
             <YAxis />
             <YAxis yAxisId="ms" orientation="right" />
-            <Tooltip contentStyle={{ background: "#131d2a" }} />
+            <Tooltip contentStyle={{ background: "var(--surface)" }} />
             <Legend />
-            <Line dataKey="requests" stroke="#64e6bc" dot={false} />
-            <Line dataKey="errors" stroke="#ff9080" dot={false} />
+            <Line dataKey="requests" stroke="#ef801d" dot={rows.length === 1} />
+            <Line dataKey="errors" stroke="#df504f" dot={rows.length === 1} />
             <Line
               yAxisId="ms"
               name="p95 (ms)"
               dataKey="p95"
-              stroke="#baadff"
-              dot={false}
+              stroke="#469fdc"
+              dot={rows.length === 1}
             />
           </LineChart>
         </ResponsiveContainer>

@@ -1,0 +1,13 @@
+html.login-pf,.login-pf body{background:#fafafa;color:#191919;font:14px/1.5 system-ui,sans-serif}
+.login-pf-page #kc-header{color:#191919;margin:0}
+#kc-header-wrapper{font-size:16px;font-weight:700;letter-spacing:-.03em;padding:25px}
+#kc-header-wrapper:before{content:"⬡";color:#ed7405;margin-right:8px;font-size:23px;vertical-align:middle}
+.login-pf-page .card-pf{background:#fff;border:1px solid #e7e7e7;box-shadow:0 2px 6px #17171705;border-radius:12px;padding:32px;max-width:min(92%,460px)}
+.login-pf-page h1#kc-page-title{font-size:23px;letter-spacing:-.045em;font-weight:600}
+.login-pf-page .form-control,.login-pf-page .pf-c-form-control{height:40px;border:1px solid #dedede;border-radius:7px;background:#fff;color:#191919;box-shadow:none;padding:8px}
+.login-pf-page input:focus{outline:2px solid #fa922c}
+.login-pf-page .btn-primary,.login-pf-page .pf-m-primary{border:0;background:#ed7305;color:white;border-radius:7px;box-shadow:none;text-shadow:none;padding:10px 16px;font-weight:600}
+.login-pf-page a{color:#b34e00}
+.login-pf-page #kc-info-wrapper{background:#fafafa;border-radius:8px;margin:12px 0 0;padding:14px}
+.login-pf-page #kc-info{margin:0}
+.login-pf-page .pf-c-button.pf-m-control{background:#f4f4f4;border-radius:6px}

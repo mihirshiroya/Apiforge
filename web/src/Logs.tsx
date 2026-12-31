@@ -21,7 +21,7 @@ export function Logs({
   return (
     <>
       <Tokens tenant={tenant} send={send} />
-      <details>
+      <details id="logs">
         <summary>Request logs</summary>
         <form
           onSubmit={async (e) => {
